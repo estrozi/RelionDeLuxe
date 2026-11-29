@@ -1,3 +1,4 @@
+import {bridge} from './helpers/native-bridge.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
@@ -26,7 +27,7 @@ test('Mask feedback unfolds into unmasked A, mask B and native continuation C; d
  const unsafe=make();unsafe.steps[0].values.other_args='--solvent_mask elsewhere.mrc';assert.throws(()=>validateTemplate(unsafe,layout,catalog),/conflicting/);
  const incompatible=make();incompatible.steps[1].values.fn_in='${jobN+8}map.mrc';assert.throws(()=>validateTemplate(incompatible,layout,catalog),/Unknown/);
 });
-const bridge=process.env.RELION_DELUXE_BRIDGE;
+
 for(const kind of ['refine3d','class3d'])test('Native '+kind+' clone is independently scheduled, keeps checkpoint dependencies and survives recapture',{skip:!bridge},async()=>{
  const project=await fs.mkdtemp(path.join(os.tmpdir(),'mask-clone-')),bin=path.join(project,'bin');await fs.mkdir(bin);
  const engine=`#!/usr/bin/env node
@@ -37,7 +38,10 @@ if(out.endsWith('.mrc'))fs.writeFileSync(out,'mask fixture');else for(const suff
 fs.writeFileSync(dir+'RELION_JOB_EXIT_SUCCESS','');
 `;
  await fs.writeFile(path.join(bin,'relion_refine'),engine,{mode:0o700});await fs.writeFile(path.join(bin,'relion_mask_create'),engine,{mode:0o700});
- const env={...process.env,PATH:bin+path.delimiter+process.env.PATH},base=new NativeAdapter(project,path.resolve(bridge),env),adapter=new HelicalAdapter(base),service=new IdealPipelines({project,adapter,layout,catalog,defaults:new ProjectDefaults(project)});
+ // Lifecycle fixtures: emulate one MPI invocation; never run a real reconstruction.
+ await fs.writeFile(path.join(bin,'relion_refine_mpi'),engine,{mode:0o700});
+ const mpi=path.join(bin,'mpirun');await fs.writeFile(mpi,'#!/bin/sh\nshift 2\nexec "$@"\n',{mode:0o700});
+ const env={...process.env,RELIONDELUXE_MPIRUN:mpi,PATH:bin+path.delimiter+process.env.PATH},base=new NativeAdapter(project,path.resolve(bridge),env),adapter=new HelicalAdapter(base),service=new IdealPipelines({project,adapter,layout,catalog,defaults:new ProjectDefaults(project)});
  try{
   await adapter.call(['init']);await fs.writeFile(path.join(project,'particles.star'),'data_particles\nloop_\n_rlnImageName #1\n1@images.mrcs\n');await fs.writeFile(path.join(project,'reference.mrc'),'fixture');
   if(kind==='class3d'){const bad=validateTemplate(make(kind),layout,catalog);bad.steps[2].continuation.checkpoint='run_it021_optimiser.star';bad.steps[2].values.fn_cont='${jobN}run_it021_optimiser.star';await assert.rejects(service.preview(bad),/initial classification stops/);}
@@ -45,7 +49,7 @@ fs.writeFileSync(dir+'RELION_JOB_EXIT_SUCCESS','');
   const {created}=await service.execute(plan.id),[a,b,c]=created;
   const state=await adapter.call(['state']);assert.equal(state.jobs[2].status,'Scheduled');assert.equal(state.jobs[2].alias,c.split('/')[0]+'/CloneContJob001/');assert(state.jobs[2].inputs.includes(a+'run_it020_optimiser.star'));assert(state.jobs[2].inputs.includes(b+'mask.mrc'));
   const saved=await adapter.call(['job',c]);assert.equal(saved.isContinue,true);assert.match(await fs.readFile(path.join(project,c,'job.star'),'utf8'),/_rlnJobIsContinue\s+1/);
-  const l=layout.find(l=>l.label==='relion.'+kind),s=catalog.find(s=>s.id===l.id);
+  const l=layout.find(l=>l.label==='relion.'+kind),s=(await adapter.call(['schema'])).find(s=>s.id===l.id);
   const preview=await adapter.submit('preview',l,s,saved.values,c,'');assert.match(preview.command,/--continue/);
   await adapter.submit('schedule',l,s,{...saved.values,nr_threads:'2'},c,'');assert.equal((await adapter.call(['job',c])).isContinue,true);
   const recaptured=await service.capture(created);assert.equal(recaptured.template.steps.length,3);assert.equal(recaptured.template.steps[2].continuation.source,'jobN');

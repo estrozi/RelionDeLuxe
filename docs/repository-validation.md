@@ -1,5 +1,23 @@
 # Repository validation
 
+## Ubuntu-compatible runtime and native tests — 2026-11-29
+
+The supported runtime minimum is Node.js 18.19.1, matching Ubuntu 24.04 distribution packages; users do not need nvm. Tests explicitly supply browser Web Crypto where needed. All native integration tests now accept `RELION_DELUXE_BRIDGE` (legacy aliases remain supported).
+
+Local Linux validation:
+
+| Runtime | Native bridge | Passed | Failed | Skipped |
+| --- | --- | ---: | ---: | ---: |
+| Node.js 18.19.1 | Official RELION 5.0.1 | 608 | 0 | 2 |
+| Node.js 18.19.1 | Official RELION 5.1.1 | 608 | 0 | 2 |
+| Node.js 24.22.3 | Not supplied | 575 | 0 | 35 |
+
+Each run contains 610 tests. The two remaining native-run skips require an independently supplied historical rescheduling fixture (`RELION_RESCHEDULE_FIXTURE`). No failing tests were disabled. The local Node 18 executable is the official upstream binary; CI additionally exercises Ubuntu 24.04 apt packages with both native bridges, plus Node 22 and 24.
+
+The native repairs preserve External-job executable scripts in portable templates, validate schemas against the actual bridge version, complete required HTTP/defaults/approval setup, and isolate fixture executables from installed scientific programs. Schema checks retain job-type, option-key and field-type assertions without requiring identical defaults and help text across RELION versions. Two regression tests cover the launcher and External-job resource handling.
+
+These runs validate application and metadata/pipeline integration, including simulated job lifecycles. They do not validate scientific calculations, real MPI/cluster execution, or interactive acceptance with experimental data.
+
 ## Testing branch validation — 2026-11-27
 
 After the read-only Auto-picking inspector and the failure fixes in PR #1, the full `npm test` suite on Linux / Node.js 24.22.3 completed with **608 tests: 573 passed, 0 failed, 35 skipped**. The preceding testing-branch run had 606 tests: 558 passed, 13 failed, 35 skipped. No failures were suppressed, tests removed, or new skips added. Two regression tests were added.

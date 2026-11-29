@@ -1,3 +1,4 @@
+import {bridge} from './helpers/native-bridge.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
@@ -5,7 +6,7 @@ import path from 'node:path';
 import os from 'node:os';
 import {spawn} from 'node:child_process';
 import {once} from 'node:events';
-const bridge=process.env.RELION_DELUXE_BRIDGE;
+
 const delay=ms=>new Promise(r=>setTimeout(r,ms));
 test('Native background job survives terminal-group SIGINT and SIGHUP after backend launch',{skip:!bridge||process.platform==='win32',timeout:15000},async()=>{
  const root=await fs.mkdtemp(path.join(os.tmpdir(),'relion-detached-'));

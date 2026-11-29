@@ -4,10 +4,34 @@ permissions:
   contents: read
 jobs:
   node-tests:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    strategy:
+      matrix:
+        node: ['22', '24']
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: '22'
+          node-version: ${{ matrix.node }}
       - run: npm test
+  ubuntu-native-tests:
+    runs-on: ubuntu-24.04
+    container: ubuntu:24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        relion: ['5.0.1', '5.1.1']
+    steps:
+      - name: Install Ubuntu distribution packages
+        run: apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y nodejs npm g++ python3 git ca-certificates
+      - uses: actions/checkout@v4
+      - name: Build the native metadata and pipeline bridge
+        run: |
+          git clone --depth 1 --branch '${{ matrix.relion }}' https://github.com/3dem/relion.git "$RUNNER_TEMP/relion-source"
+          python3 scripts/build_bridge.py "$RUNNER_TEMP/relion-source" --output build
+      - name: Test using Ubuntu's Node.js and native bridge
+        run: |
+          export PATH=/usr/bin:/bin
+          node --version
+          export RELION_DELUXE_BRIDGE="$PWD/build/relion_deluxe_bridge"
+          npm test

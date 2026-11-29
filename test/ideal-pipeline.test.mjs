@@ -1,3 +1,4 @@
+import {bridge} from './helpers/native-bridge.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
@@ -19,7 +20,7 @@ test('Ideal templates sort dependencies, preserve symbolic references and reject
  const cont=template();cont.steps[1].values.fn_cont='old.star';assert.throws(()=>validateTemplate(cont,layout,catalog),/fresh jobs/);
  assert.throws(()=>validateTemplate({},layout,catalog),/STAR alone/);
 });
-const bridge=process.env.RELION_DELUXE_BRIDGE;
+
 test('Native ideal batch previews without mutation, schedules remapped dependencies, rejects stale plans and captures settings',{skip:!bridge},async()=>{
  const project=await fs.mkdtemp(path.join(os.tmpdir(),'ideal-native-'));const adapter=new NativeAdapter(project,path.resolve(bridge)),defaults=new ProjectDefaults(project);
  const service=new IdealPipelines({project,adapter,layout,catalog,defaults});
@@ -29,8 +30,8 @@ test('Native ideal batch previews without mutation, schedules remapped dependenc
   const result=await service.execute(p.id);assert.deepEqual(result.created,['External/job001/','External/job002/']);assert.equal((await adapter.call(['job',result.created[1]])).values.in_part,'External/job001/particles.star');assert.ok((await adapter.call(['state'])).jobs.every(j=>j.status==='Scheduled'));
   const capture=await service.capture(result.created);assert.equal(capture.template.steps[1].values.in_part,'${jobN}particles.star');validateTemplate(capture.template,layout,catalog);const reversed=await service.capture([...result.created].reverse());assert.deepEqual(reversed.template.steps.map(s=>s.id),['jobN','jobN+1']);assert.equal(reversed.template.steps[1].values.in_part,'${jobN}particles.star');
   const roundtrip=await service.preview(JSON.parse(JSON.stringify(capture.template)));assert.equal(roundtrip.items[1].values.in_part,'External/job003/particles.star');
-  await defaults.write({nr_threads:'7'});await assert.rejects(service.execute(roundtrip.id),/settings changed/);
-  const fresh=await service.preview(capture.template);assert.equal(fresh.items[0].values.nr_threads,'7');
+  await defaults.write({globalNcpus:'7'});await assert.rejects(service.execute(roundtrip.id),/settings changed/);
+  const fresh=await service.preview(capture.template);assert.equal((await defaults.read()).globalNcpus,'7');
   await fs.writeFile(path.join(project,'RUNNING_PIPELINER_test'),'');await assert.rejects(service.execute(fresh.id),/Stop the active scheduler/);await fs.unlink(path.join(project,'RUNNING_PIPELINER_test'));
   await adapter.call(['mark-failed',result.created[0]]);await assert.rejects(service.capture(result.created),/successful or scheduled/);
  }finally{await fs.rm(project,{recursive:true,force:true});}

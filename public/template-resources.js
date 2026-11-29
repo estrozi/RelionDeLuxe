@@ -1,5 +1,5 @@
 const keys=new Set(['cryocare_path','fn_resmap','do_queue','queuename','qsub','qsubscript','min_dedicated','nr_threads','nr_mpi','use_gpu','gpu_ids','gpu_id','scratch_dir','nr_pool','do_parallel_discio','do_preread_images','do_combine_thru_disc','do_preload']);
-export const isMachineOption=key=>keys.has(key)||key.startsWith('qsub_extra')||key.endsWith('_exe');
+export const isMachineOption=key=>keys.has(key)||key.startsWith('qsub_extra')||(key.endsWith('_exe')&&key!=='fn_exe');
 export function portableResources(values,schema){for(const f of schema.options)if(isMachineOption(f.key))values[f.key]='TBD';return values;}
 export function resolveResources(layout,schema,values,global){
  const defaults=Object.fromEntries(schema.options.map(f=>[f.key,f.default])),v={...defaults,...layout.overrides,...values};

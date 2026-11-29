@@ -1,3 +1,4 @@
+import {bridge} from './helpers/native-bridge.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
@@ -5,7 +6,7 @@ import path from 'node:path';
 import os from 'node:os';
 import {nearestExtractions,diameterFromOptics,maskDefault} from '../lib/mask-default.mjs';
 import {NativeAdapter} from '../lib/native.mjs';
-const bridge=process.env.RELION_DELUXE_BRIDGE;
+
 function graph(){
  const jobs=[
   {name:'Extract/job001/',type:5,alias:'Extract/first/',inputs:[],outputs:['Extract/job001/particles.star']},

@@ -1,3 +1,4 @@
+import {bridge} from './helpers/native-bridge.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
@@ -30,10 +31,10 @@ test('Polishing validates fn_mic even when RELION omits it from preview inputs',
  }finally{await fs.rm(project,{recursive:true,force:true});}
 });
 
-test('Native STAR parser detects missing polishing metadata',{skip:!process.env.RELION_DELUXE_BRIDGE},async()=>{
+test('Native STAR parser detects missing polishing metadata',{skip:!bridge},async()=>{
  const project=await fs.mkdtemp(path.join(os.tmpdir(),'polish-native-'));
  try {
-  const native=new NativeAdapter(project,path.resolve(process.env.RELION_DELUXE_BRIDGE));
+  const native=new NativeAdapter(project,path.resolve(bridge));
   const file=path.join(project,'micrographs_ctf.star');
   await fs.writeFile(file,'data_micrographs\nloop_\n_rlnMicrographName #1\nmic.mrc\n');
   const adapter={submit:async()=>({jobName:'Polish/job003/',inputs:[]}),call:args=>args[0]==='state'?Promise.resolve({jobs:[],counter:3}):native.call(args)};

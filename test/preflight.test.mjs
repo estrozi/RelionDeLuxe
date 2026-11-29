@@ -1,3 +1,4 @@
+import {bridge} from './helpers/native-bridge.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
@@ -5,7 +6,7 @@ import path from 'node:path';
 import os from 'node:os';
 import {preflight,starRules,missingColumns} from '../lib/preflight.mjs';
 import {NativeAdapter} from '../lib/native.mjs';
-const bridge=process.env.RELION_DELUXE_BRIDGE;
+
 test('STAR rules distinguish fresh classification, prediction alignment and conditional fields',()=>{
  const fresh=starRules('2D classification','fn_img','ParticleGroupMetadata.star',{});
  assert(!fresh.some(r=>r.all.includes('rlnAngleRot')));
@@ -45,10 +46,11 @@ test('Native HTTP launch returns an actionable warning before registering a miss
  const project=await fs.mkdtemp(path.join(os.tmpdir(),'preflight-http-'));let child;
  try{
   const native=new NativeAdapter(project,path.resolve(bridge));await native.call(['init']);
-  child=spawn(process.execPath,['server.mjs','--project',project,'--bridge',path.resolve(bridge),'--port','23455'],{cwd:new URL('..',import.meta.url),stdio:['ignore','pipe','pipe']});let output='';
+  child=spawn(process.execPath,['server.mjs','--accept-startup-warnings','--no-browser','--project',project,'--bridge',path.resolve(bridge),'--port','23455'],{cwd:new URL('..',import.meta.url),stdio:['ignore','pipe','pipe']});let output='';
   const token=await new Promise((resolve,reject)=>{child.stdout.on('data',c=>{output+=c;const m=output.match(/#token=([a-f0-9]+)/);if(m)resolve(m[1]);});child.once('error',reject);child.once('exit',c=>reject(Error('Server exited '+c)));});
-  const response=await fetch('http://127.0.0.1:23455/api/run',{method:'POST',headers:{'X-Relion-Token':token,'X-Request-ID':randomUUID(),'Content-Type':'application/json'},body:JSON.stringify({type:0,values:{do_raw:'Yes',fn_in_raw:'missing/*.mrc'},existing:'',alias:''})});
-  const result=await response.json();assert.equal(response.status,200);assert.equal(result.verificationWarning,true);assert(result.verification.report.some(r=>r.message.includes('does not match')));assert(result.approval);assert.equal((await native.call(['state'])).jobs.length,0);
+  const defaults=await fetch('http://127.0.0.1:23455/api/project-defaults',{method:'POST',headers:{'X-Relion-Token':token,'X-Request-ID':randomUUID(),'Content-Type':'application/json'},body:JSON.stringify({values:{globalNcpus:'1',globalNgpus:'1',gpu_ids:'',do_queue:'No'}})});assert.equal(defaults.status,200,await defaults.text());
+  const response=await fetch('http://127.0.0.1:23455/api/run',{method:'POST',headers:{'X-Relion-Token':token,'X-Request-ID':randomUUID(),'Content-Type':'application/json'},body:JSON.stringify({type:0,values:{do_raw:'Yes',fn_in_raw:'missing/*.mrc',angpix:'1.5'},existing:'',alias:''})});
+  const result=await response.json();assert.equal(response.status,200,JSON.stringify(result));assert.equal(result.verificationWarning,true);assert(result.verification.report.some(r=>r.message.includes('does not match')));assert(result.approval);assert.equal((await native.call(['state'])).jobs.length,0);
  }finally{if(child&&child.exitCode===null&&child.signalCode===null){child.kill();await once(child,'exit');}await fs.rm(project,{recursive:true,force:true});}
 });
 

@@ -1,3 +1,4 @@
+import {bridge} from './helpers/native-bridge.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
@@ -20,11 +21,11 @@ test('cryoCARE training inherits all configured GPUs while prediction defaults t
  const schema=JSON.parse(await fs.readFile(new URL('../public/catalog-tomo.json',import.meta.url))).find(s=>s.id===58),global={globalNgpus:'2',globalNcpus:'8',gpu_ids:'0:1'};
  assert.equal(resolveResources(layout,schema,{do_cryocare_train:'Yes'},global).gpu_ids,'0:1');assert.equal(resolveResources(layout,schema,{do_cryocare_train:'No',do_cryocare_predict:'Yes'},global).gpu_ids,'0');
 });
-test('native denoising preview, persisted settings and stock execution preserve both GPUs without MPI',{skip:!process.env.RELION_DELUXE_BRIDGE,timeout:25000},async()=>{
+test('native denoising preview, persisted settings and stock execution preserve both GPUs without MPI',{skip:!bridge,timeout:25000},async()=>{
  const project=await fs.mkdtemp(path.join(os.tmpdir(),'cryocare-native-'));
  try{
   const env={...process.env,RELIONDELUXE_MODE:'tomo',PATH:project+path.delimiter+process.env.PATH};
-  const base=new NativeAdapter(project,path.resolve(process.env.RELION_DELUXE_BRIDGE),env),adapter=new CryocareAdapter(base);
+  const base=new NativeAdapter(project,path.resolve(bridge),env),adapter=new CryocareAdapter(base);
   await base.call(['init']);const schema=(await adapter.call(['schema'])).find(s=>s.id===58);
   await fs.writeFile(path.join(project,'tomograms.star'),'data_global\n');
   await fs.writeFile(path.join(project,'relion_python_tomo_denoise'),'#!/bin/sh\nprintf "%s\\n" "$@" > gpu-argv.txt\nout=""\nwhile [ "$#" -gt 0 ]; do if [ "$1" = "--output-directory" ]; then shift; out="$1"; fi; shift; done\ntouch "${out}/RELION_JOB_EXIT_SUCCESS"\n',{mode:0o700});

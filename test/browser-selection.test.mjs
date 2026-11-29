@@ -1,9 +1,10 @@
+import {bridge} from './helpers/native-bridge.mjs';
 import test from 'node:test';import assert from 'node:assert/strict';import fs from 'node:fs/promises';import os from 'node:os';import path from 'node:path';
 import {NativeAdapter} from '../lib/native.mjs';import {browserSelection,selectionSnapshot} from '../lib/browser-selection.mjs';import {parseStar} from '../lib/gallery.mjs';
 test('Only simple interactive selection uses the browser',()=>{assert(browserSelection({fn_model:'x'}));for(const key of ['do_remove_duplicates','do_filaments','do_dominant_3d','do_class_ranker','do_select_values','do_discard','do_split','do_recenter','do_regroup','do_queue'])assert(!browserSelection({fn_model:'x',[key]:'Yes'}));assert(!browserSelection({fn_model:'x',other_args:'--regroup 2'}));});
-test('Native browser selection registers job, saves correct classes/particles and finishes',{skip:!process.env.RELION_DELUXE_BRIDGE},async()=>{
+test('Native browser selection registers job, saves correct classes/particles and finishes',{skip:!bridge},async()=>{
  const project=await fs.mkdtemp(path.join(os.tmpdir(),'browser-select-'));try{
- const native=new NativeAdapter(project,path.resolve(process.env.RELION_DELUXE_BRIDGE));await native.call(['init']);
+ const native=new NativeAdapter(project,path.resolve(bridge));await native.call(['init']);
  await fs.mkdir(path.join(project,'Class2D/job001'),{recursive:true});const source='Class2D/job001/';
  await fs.writeFile(path.join(project,source+'run_optimiser.star'),'data_optimiser_general\n_rlnModelStarFile '+source+'run_model.star\n_rlnExperimentalDataStarFile '+source+'run_data.star\n');
  await fs.writeFile(path.join(project,source+'run_model.star'),'data_model_classes\nloop_\n_rlnReferenceImage\n_rlnClassDistribution\n_rlnClassNumber\n1@classes.mrcs 0.4 2\n2@classes.mrcs 0.6 1\n');
