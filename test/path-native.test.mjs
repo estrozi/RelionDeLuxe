@@ -1,3 +1,4 @@
+import {bridge} from './helpers/native-bridge.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
@@ -5,7 +6,7 @@ import path from 'node:path';
 import os from 'node:os';
 import {NativeAdapter} from '../lib/native.mjs';
 import {commandExecutables,resolveExecutable,checkCommands} from '../lib/executables.mjs';
-const bridge=process.env.RELION_DELUXE_BRIDGE;
+
 const layout=JSON.parse(await fs.readFile(new URL('../public/layout.json',import.meta.url)));
 test('Command inspection finds native executables without executing shell text',()=>{
  assert.deepEqual(commandExecutables(['`which relion_refine_mpi` --i particles.star','relion_import --i Movies/*.tif']),['which','relion_refine_mpi','relion_import']);

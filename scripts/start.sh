@@ -10,7 +10,7 @@ if [ -z "$NODE" ] || [ ! -x "$NODE" ]; then
  exit 1
 fi
 probe_status=0
-"$NODE" -e 'const v=process.versions.node; if (!v || Number(v.split(".")[0]) < 22) { console.error("RelionDeLuxe: Node.js " + (v || "unknown") + " at " + process.execPath + " is older than the recommended version 22; continuing with compatibility unverified."); process.exit(22); }' || probe_status=$?
+"$NODE" -e 'const v=process.versions.node, [major,minor,patch]=(v||"0.0.0").split(".").map(Number); if (major<18 || (major===18 && (minor<19 || (minor===19 && patch<1)))) { console.error("RelionDeLuxe: Node.js " + (v || "unknown") + " at " + process.execPath + " is older than the supported minimum 18.19.1; continuing with compatibility unverified."); process.exit(22); }' || probe_status=$?
 if [ "$probe_status" -ne 0 ] && [ "$probe_status" -ne 22 ]; then
  if [ "$probe_status" -ne 22 ]; then
   echo "RelionDeLuxe: Node.js could not complete its runtime check: $NODE (exit $probe_status). See the error above." >&2

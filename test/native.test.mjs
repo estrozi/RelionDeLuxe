@@ -1,3 +1,5 @@
+import {assertNativeSchema} from './helpers/native-schema.mjs';
+import {bridge} from './helpers/native-bridge.mjs';
 import {duplicateJobs} from '../lib/duplicates.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -5,14 +7,14 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
 import {NativeAdapter} from '../lib/native.mjs';
-const bridge=process.env.RELION_DELUXE_BRIDGE;
+
 const layout=JSON.parse(await fs.readFile(new URL('../public/layout.json',import.meta.url)));
 const fixture=JSON.parse(await fs.readFile(new URL('../public/catalog.json',import.meta.url)));
 test('Real RELION pipeline: schema, init, preview, scheduling, launch, continuation, aliases, failure, abort', {skip:!bridge},async()=>{
  const project=await fs.mkdtemp(path.join(os.tmpdir(),'relion-native-'));
  const a=new NativeAdapter(project,path.resolve(bridge));
  try {
-  const schema=await a.call(['schema']);assert.deepEqual(schema,fixture);
+  const schema=await a.call(['schema']);assertNativeSchema(schema,fixture);
   await a.call(['init']);assert.equal((await a.call(['state'])).jobs.length,0);await assert.rejects(a.call(['init']));
   const external=layout.find(x=>x.name==='External');const extSchema=schema.find(x=>x.id===external.id);
   const script=path.join(project,'worker.sh');

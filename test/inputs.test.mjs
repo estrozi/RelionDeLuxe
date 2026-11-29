@@ -1,3 +1,4 @@
+import {bridge} from './helpers/native-bridge.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
@@ -7,7 +8,7 @@ import {matchesPattern,nodeGroup,inputField,compatibleInputs,filesystemInputs} f
 import {NativeAdapter} from '../lib/native.mjs';
 const catalog=JSON.parse(await fs.readFile(new URL('../public/catalog.json',import.meta.url)));
 const layout=JSON.parse(await fs.readFile(new URL('../public/layout.json',import.meta.url)));
-const bridge=process.env.RELION_DELUXE_BRIDGE;
+
 test('Input filters follow FLTK patterns and preserve node subtype depth',()=>{
  assert(matchesPattern('a.mrc.zst','Movie (*.{mrc,tiff,mrc.zst})'));
  assert(!matchesPattern('a.star','Movie (*.{mrc,tiff,mrc.zst})'));

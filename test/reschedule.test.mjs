@@ -1,3 +1,4 @@
+import {bridge} from './helpers/native-bridge.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
@@ -6,7 +7,7 @@ import os from 'node:os';
 import {NativeAdapter} from '../lib/native.mjs';
 import {RescheduleActions,shiftJob} from '../lib/reschedule.mjs';
 import {TrashActions,listTrash} from '../lib/trash.mjs';
-const bridge=process.env.RELION_DELUXE_BRIDGE,fixture=process.env.RELION_RESCHEDULE_FIXTURE;
+const fixture=process.env.RELION_RESCHEDULE_FIXTURE;
 test('Job-number shift preserves type and padding',()=>{assert.equal(shiftJob('Refine3D/job025/',10),'Refine3D/job035/');assert.equal(shiftJob('Refine3D/job999/',10),'Refine3D/job1009/');});
 test('Supplied pipeline: jobs025–033 become jobs035–043, reference job034 and retain shared inputs',{skip:!bridge||!fixture},async()=>{
  const root=await fs.mkdtemp(path.join(os.tmpdir(),'reschedule-case-')),project=path.join(root,'project');

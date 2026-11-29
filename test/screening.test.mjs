@@ -1,3 +1,5 @@
+import {randomUUID} from 'node:crypto';
+import {bridge} from './helpers/native-bridge.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
@@ -49,7 +51,7 @@ test('ambiguous full-size extensions require explicit selection',async()=>{
   const n=await prepareScreening(f.project,[f.source],'External/job002/',{...f.values,data_extension:'.tiff'});assert.equal(n.rows[0].error,'');
  }finally{await fs.rm(f.root,{recursive:true,force:true});}
 });
-const bridge=process.env.TEST_RELION_BRIDGE;
+
 test('native External screening retains pipeline accounting and finishes after selection',{skip:!bridge},async()=>{
  const f=await fixture();let job;
  const wait=async check=>{for(let i=0;i<100;i++){const result=await check();if(result)return result;await new Promise(r=>setTimeout(r,100));}throw Error('Timed out waiting for screening runner');};
@@ -95,12 +97,13 @@ test('screening HTTP workflow is authenticated and returns gallery, JPEG and scr
  const f=await fixture();let child;
  try{
   await new NativeAdapter(f.project,bridge).call(['init']);
-  child=spawn(process.execPath,['server.mjs','--project',f.project,'--bridge',bridge,'--read-root',f.source,'--port','23460'],{cwd:new URL('..',import.meta.url),stdio:['ignore','pipe','pipe']});
+  child=spawn(process.execPath,['server.mjs','--accept-startup-warnings','--no-browser','--project',f.project,'--bridge',bridge,'--read-root',f.source,'--port','23460'],{cwd:new URL('..',import.meta.url),stdio:['ignore','pipe','pipe']});
   const token=await new Promise((resolve,reject)=>{child.stdout.on('data',x=>{const m=x.toString().match(/#token=([a-f0-9]+)/);if(m)resolve(m[1]);});child.once('error',reject);child.once('exit',()=>reject(Error('Server stopped')));});
   const base='http://127.0.0.1:23460',headers={'X-Relion-Token':token};
-  const post=async(route,body)=>{const r=await fetch(base+'/api/'+route,{method:'POST',headers:{...headers,'Content-Type':'application/json','X-Request-ID':crypto.randomUUID()},body:JSON.stringify(body)});const d=await r.json();assert.equal(r.status,200,JSON.stringify(d));return d;};
+  const post=async(route,body)=>{const r=await fetch(base+'/api/'+route,{method:'POST',headers:{...headers,'Content-Type':'application/json','X-Request-ID':randomUUID()},body:JSON.stringify(body)});const d=await r.json();assert.equal(r.status,200,JSON.stringify(d));return d;};
   const config=await (await fetch(base+'/api/config',{headers})).json();assert.equal(config.layout[0].number,'00');
   const module=await fetch(base+'/screening-gallery.js');assert.equal(module.status,200);assert.match(module.headers.get('content-type'),/javascript/);
+  await post('project-defaults',{values:{globalNcpus:'1',globalNgpus:'1',gpu_ids:'',do_queue:'No'}});
   const preview=await post('preview',{type:SCREENING,values:f.values});assert.match(preview.command,/screening-runner/);
   const run=await post('run',{type:SCREENING,values:f.values});assert.equal(run.browserScreening,true);
   const query='?job='+encodeURIComponent(run.name);let manifest;
@@ -110,7 +113,7 @@ test('screening HTTP workflow is authenticated and returns gallery, JPEG and scr
   const image=await fetch(base+'/api/screening-image'+query+'&index=0',{headers});assert.equal(image.status,200);assert.equal(image.headers.get('content-type'),'image/jpeg');assert.equal(await image.text(),'jpeg');
   const saved=await post('screening-save',{job:run.name,revision:manifest.revision,indices:[0]});assert.equal(saved.count,1);
   assert.equal(saved.copying,true);
-  const duplicate=await fetch(base+'/api/screening-save',{method:'POST',headers:{...headers,'Content-Type':'application/json','X-Request-ID':crypto.randomUUID()},body:JSON.stringify({job:run.name,revision:manifest.revision,indices:[0]})});assert.equal(duplicate.status,400);
+  const duplicate=await fetch(base+'/api/screening-save',{method:'POST',headers:{...headers,'Content-Type':'application/json','X-Request-ID':randomUUID()},body:JSON.stringify({job:run.name,revision:manifest.revision,indices:[0]})});assert.equal(duplicate.status,400);
   for(let i=0;i<30;i++){if(await fs.stat(path.join(f.project,run.name,'RELION_JOB_EXIT_SUCCESS')).catch(()=>null))break;await new Promise(r=>setTimeout(r,100));}
  }finally{if(child&&child.exitCode===null){child.kill();await once(child,'exit');}await fs.rm(f.root,{recursive:true,force:true});}
 });

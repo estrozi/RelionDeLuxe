@@ -8,7 +8,7 @@ Download the [0.15.320 prerelease](https://github.com/estrozi/RelionDeLuxe/relea
 
 ## Quick start
 
-Use Node.js 22 or newer. No npm packages or frontend build are required for the application.
+Use Ubuntu 24.04’s packaged Node.js (18.19.1 or newer), or a newer Node.js release. No npm packages or frontend build are required for the application.
 
 ```sh
 git clone https://github.com/estrozi/RelionDeLuxe.git

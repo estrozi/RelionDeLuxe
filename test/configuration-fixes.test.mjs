@@ -1,3 +1,4 @@
+import {bridge} from './helpers/native-bridge.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {configurationFix} from '../lib/configuration-fixes.mjs';
@@ -12,12 +13,12 @@ test('MotionCor2 float16 conflict proposes a non-mutating repair, including sche
  assert.equal(configurationFix({name:'Particle extraction'},schema,values),null);
 });
 
-test('Accepted repair produces a valid native MotionCor2 preview without registering a job',{skip:!process.env.RELION_DELUXE_BRIDGE},async()=>{
+test('Accepted repair produces a valid native MotionCor2 preview without registering a job',{skip:!bridge},async()=>{
  const fs=await import('node:fs/promises'),path=await import('node:path'),os=await import('node:os');
  const {NativeAdapter}=await import('../lib/native.mjs');
  const project=await fs.mkdtemp(path.join(os.tmpdir(),'float16-fix-'));
  try{
-  const adapter=new NativeAdapter(project,path.resolve(process.env.RELION_DELUXE_BRIDGE));await adapter.call(['init']);
+  const adapter=new NativeAdapter(project,path.resolve(bridge));await adapter.call(['init']);
   const layouts=JSON.parse(await fs.readFile(new URL('../public/layout.json',import.meta.url))),l=layouts.find(l=>l.name==='Motion correction'),s=(await adapter.call(['schema'])).find(s=>s.id===l.id);
   const values={input_star_mics:'Import/job001/movies.star',do_own_motioncor:'No',do_float16:'Yes'};
   await assert.rejects(adapter.submit('preview',l,s,values,'',''),/MotionCor2 cannot write float16/);

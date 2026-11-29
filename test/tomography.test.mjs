@@ -1,3 +1,5 @@
+import {assertNativeSchema} from './helpers/native-schema.mjs';
+import {bridge} from './helpers/native-bridge.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
@@ -11,7 +13,7 @@ import {inspectTomography} from '../lib/tomography.mjs';
 import {viewerCommand} from '../lib/viewer.mjs';
 const layouts=JSON.parse(await fs.readFile(new URL('../public/layout-tomo.json',import.meta.url)));
 const catalog=JSON.parse(await fs.readFile(new URL('../public/catalog-tomo.json',import.meta.url)));
-const bridge=process.env.RELION_DELUXE_BRIDGE;
+
 const pair=name=>{const l=layouts.find(l=>l.name===name);return [l,catalog.find(s=>s.id===l.id)];};
 test('STA forms and metadata retain native mode and input contracts',()=>{
  assert.equal(layouts.length,24);
@@ -43,13 +45,15 @@ test('STA nested metadata checks follow optimisation → tomograms → tilts and
 test('Native STA schema, previews, scheduling, mode checks, deletion and restoration',{skip:!bridge},async()=>{
  const dir=await fs.mkdtemp(path.join(os.tmpdir(),'sta-native-')),a=new NativeAdapter(dir,path.resolve(bridge),{...process.env,RELIONDELUXE_MODE:'tomo'});
  try{
-  assert.deepEqual(await a.call(['schema']),catalog);await a.call(['init']);
+  // These tests preview/schedule commands; they must never launch MPI.
+  const mpirun=path.join(dir,'fixture-mpirun');await fs.writeFile(mpirun,'#!/bin/sh\nexit 99\n',{mode:0o755});a.env.RELIONDELUXE_MPIRUN=mpirun;
+  const nativeCatalog=await a.call(['schema']);assertNativeSchema(nativeCatalog,catalog);await a.call(['init']);
   const inputs={
    'Import tilt series':{movie_files:'Movies/*.mrc',mdoc_files:'MDOC/*.mdoc'},
    'Motion correction':{input_star_mics:'Import/job001/tilt_series.star',do_own_motioncor:'Yes'},
    'CTF estimation':{input_star_mics:'MotionCorr/job002/tilt_series.star'},
    'Exclude tilt-images':{in_tiltseries:'CtfFind/job003/tilt_series.star'},
-   'Align tilt-series':{in_tiltseries:'ExcludeTiltImages/job004/tilt_series.star',do_aretomo2:'Yes'},
+   'Align tilt-series':{in_tiltseries:'ExcludeTiltImages/job004/tilt_series.star',do_aretomo2:'Yes',gpu_ids:'0'},
    'Reconstruct tomograms':{in_tiltseries:'AlignTiltSeries/job005/tilt_series.star'},
    'Denoise tomograms':{in_tomoset:'ReconstructTomograms/job006/tomograms.star',do_cryocare_train:'Yes',gpu_ids:'0',tomograms_for_training:'tomo1'},
    'Pick tomograms':{in_tomoset:'ReconstructTomograms/job006/tomograms.star'},
@@ -61,8 +65,12 @@ test('Native STA schema, previews, scheduling, mode checks, deletion and restora
    'CTF refinement':{in_optimisation:'Refine3D/job010/optimisation_set.star',in_halfmaps:'Reconstruct/job011/half1.mrc',in_post:'PostProcess/job012/postprocess.star',in_refmask:'mask.mrc'},
    'Bayesian polishing':{in_optimisation:'CtfRefine/job013/optimisation_set.star',in_halfmaps:'Reconstruct/job011/half1.mrc',in_post:'PostProcess/job012/postprocess.star',in_refmask:'mask.mrc'}
   };
-  for(const [name,values]of Object.entries(inputs)){const [l,s]=pair(name);const result=await a.submit('preview',l,s,{...values,do_queue:'No'},'','').catch(e=>{throw Error(name+': '+e.message);});assert(result.commands.length,name);assert(result.inputs,name);}
-  const [l,s]=pair('Motion correction');const job=await a.submit('schedule',l,s,inputs['Motion correction'],'','');assert.equal((await a.call(['job',job.name])).type,l.id);
+  // Browser picking validates actual input geometry even during preview.
+  const tomoDir=path.join(dir,'ReconstructTomograms/job006');await fs.mkdir(tomoDir,{recursive:true});
+  const volume=Buffer.alloc(1024+4*4*4*4);for(const o of [0,4,8,28,32,36])volume.writeInt32LE(4,o);volume.writeInt32LE(2,12);for(const o of [40,44,48])volume.writeFloatLE(40,o);await fs.writeFile(path.join(dir,'tomogram.mrc'),volume);
+  await fs.writeFile(path.join(tomoDir,'tomograms.star'),'data_global\nloop_\n_rlnTomoName\n_rlnTomoReconstructedTomogram\nT tomogram.mrc\n');
+  for(const [name,values]of Object.entries(inputs)){const [l]=pair(name),s=nativeCatalog.find(s=>s.id===l.id);const result=await a.submit('preview',l,s,{...values,do_queue:'No'},'','').catch(e=>{throw Error(name+': '+e.message);});if(name==='Pick tomograms')assert.equal(result.browserTomo,true);else assert(result.commands.length,name);assert(result.inputs,name);}
+  const [l]=pair('Motion correction'),s=nativeCatalog.find(s=>s.id===l.id);const job=await a.submit('schedule',l,s,inputs['Motion correction'],'','');assert.equal((await a.call(['job',job.name])).type,l.id);
   const spa=new NativeAdapter(dir,path.resolve(bridge),{...process.env,RELIONDELUXE_MODE:'spa'});await assert.rejects(spa.call(['job',job.name]),/mode/);
   const plan=await a.call(['delete-plan',job.name,'false']);assert.deepEqual(plan.blocked,[]);await a.call(['delete',job.name,'false',plan.jobs.map(j=>j.name).join(',')]);
   const manifest='Trash/'+job.name+'deleted_pipeline.star',restore=await a.call(['restore-plan',manifest]);assert.deepEqual(restore.blocked,[]);await a.call(['undelete',manifest,restore.jobs.map(j=>j.name).join(',')]);assert.equal((await a.call(['state'])).jobs.length,1);
@@ -73,6 +81,7 @@ test('STA idealized batch resolves resources, preserves mode and schedules nativ
  const {IdealPipelines}=await import('../lib/ideal-pipeline.mjs');
  const dir=await fs.mkdtemp(path.join(os.tmpdir(),'sta-batch-')),a=new NativeAdapter(dir,path.resolve(bridge),{...process.env,RELIONDELUXE_MODE:'tomo'});
  try{
+  const mpirun=path.join(dir,'fixture-mpirun');await fs.writeFile(mpirun,'#!/bin/sh\nexit 99\n',{mode:0o755});a.env.RELIONDELUXE_MPIRUN=mpirun;
   await a.call(['init']);
   const [imp]=pair('Import tilt series'),[motion]=pair('Motion correction'),[ctf]=pair('CTF estimation');
   const template={format:'RelionDeLuxe.ideal-pipeline',version:1,mode:'tomo',name:'STA preparation',inputs:{},steps:[

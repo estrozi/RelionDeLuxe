@@ -1,3 +1,4 @@
+import {bridge} from './helpers/native-bridge.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
@@ -5,7 +6,7 @@ import path from 'node:path';
 import os from 'node:os';
 import {NativeAdapter} from '../lib/native.mjs';
 import {TrashActions,listTrash} from '../lib/trash.mjs';
-const bridge=process.env.RELION_DELUXE_BRIDGE;
+
 const layout=JSON.parse(await fs.readFile(new URL('../public/layout.json',import.meta.url)));
 function graph(state){return state.jobs.map(({name,alias,type,status,inputs,outputs})=>({name,alias,type,status,inputs:[...inputs].sort(),outputs:[...outputs].sort()})).sort((a,b)=>a.name.localeCompare(b.name));}
 test('Native recursive Trash and undelete preserve branching graph, settings, aliases and upstream inputs',{skip:!bridge},async()=>{
@@ -23,17 +24,17 @@ test('Native recursive Trash and undelete preserve branching graph, settings, al
   let plan=await actions.preview('delete',mid,true);assert.deepEqual(plan.jobs.map(j=>j.name),[mid,leaf]);assert.deepEqual(plan.blocked,[]);
   await actions.execute('delete',plan.id);assert.deepEqual((await a.call(['state'])).jobs.map(j=>j.name),[root,branch]);
   assert.equal(await fs.stat(path.join(project,mid)).catch(()=>null),null);
-  let entries=await listTrash(project);assert.equal(entries.length,1);
+  let entries=(await listTrash(project)).filter(e=>e.kind==='deleted');assert.equal(entries.length,1);
   plan=await actions.preview('restore',entries[0].manifest);assert.deepEqual(plan.blocked,[]);
   await actions.execute('restore',plan.id);assert.deepEqual(graph(await a.call(['state'])),graph(before));
   assert.equal(await fs.readFile(path.join(project,mid,'job.star'),'utf8'),settings);
   assert.equal(await fs.realpath(path.join(project,'MotionCorr/aligned')),await fs.realpath(path.join(project,mid)));
-  assert.equal((await listTrash(project)).length,0);
+  assert.equal(((await listTrash(project)).filter(e=>e.kind==='deleted')).length,0);
   // Re-delete including the whole branch graph. Changed confirmation scopes fail closed.
   plan=await actions.preview('delete',root,true);assert.equal(plan.jobs.length,4);
   await a.call(['alias',branch,'changed_branch']);await assert.rejects(actions.execute('delete',plan.id),/changed/);
   plan=await actions.preview('delete',root,true);await actions.execute('delete',plan.id);assert.equal((await a.call(['state'])).jobs.length,0);
-  entries=await listTrash(project);assert.equal(entries.length,1);const manifest=entries[0].manifest;
+  entries=(await listTrash(project)).filter(e=>e.kind==='deleted');assert.equal(entries.length,1);const manifest=entries[0].manifest;
   // An existing destination must not be merged or overwritten during undelete.
   await fs.mkdir(path.join(project,root));await fs.writeFile(path.join(project,root,'keep.txt'),'keep');
   plan=await actions.preview('restore',manifest);assert.match(plan.blocked.join(' '),/destination already exists/);await assert.rejects(actions.execute('restore',plan.id));
@@ -75,13 +76,13 @@ test('Native batch deletion unions selections and restores one group without del
   // Parent and its complete dependency set may be selected together without recursion.
   plan=await actions.preview('delete',[root,child],false);assert.deepEqual(plan.blocked,[]);
   await actions.execute('delete',plan.id);assert.deepEqual((await a.call(['state'])).jobs.map(j=>j.name),[separate]);
-  let entries=await listTrash(project);assert.equal(entries.length,1);
+  let entries=(await listTrash(project)).filter(e=>e.kind==='deleted');assert.equal(entries.length,1);
   let restore=await actions.preview('restore',entries[0].manifest);await actions.execute('restore',restore.id);assert.deepEqual(graph(await a.call(['state'])),before);
   // Overlapping recursive roots are deduplicated into one manifest.
   plan=await actions.preview('delete',[root,child,separate],true);assert.equal(plan.jobs.length,3);
   await a.call(['mark-success',child]);await assert.rejects(actions.execute('delete',plan.id),/changed/);
   plan=await actions.preview('delete',[root,child,separate],true);await actions.execute('delete',plan.id);
-  assert.equal((await a.call(['state'])).jobs.length,0);entries=await listTrash(project);assert.equal(entries.length,1);
+  assert.equal((await a.call(['state'])).jobs.length,0);entries=(await listTrash(project)).filter(e=>e.kind==='deleted');assert.equal(entries.length,1);
   restore=await actions.preview('restore',entries[0].manifest);await actions.execute('restore',restore.id);assert.equal((await a.call(['state'])).jobs.length,3);
  }finally{await fs.rm(project,{recursive:true,force:true});}
 });

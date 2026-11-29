@@ -1,7 +1,9 @@
+import {webcrypto} from 'node:crypto';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {ctfPreviewSession,mountCtfPreview} from '../public/ctf-preview.js';
 test('Update preview refreshes the sample, shares its row with status and preserves scroll',async t=>{
+ const cryptoDescriptor=Object.getOwnPropertyDescriptor(globalThis,'crypto');Object.defineProperty(globalThis,'crypto',{value:webcrypto,configurable:true});t.after(()=>{if(cryptoDescriptor)Object.defineProperty(globalThis,'crypto',cryptoDescriptor);else delete globalThis.crypto;});
  const oldFetch=globalThis.fetch,oldDocument=globalThis.document;t.after(()=>{globalThis.fetch=oldFetch;globalThis.document=oldDocument;});
  const scroll={scrollTop:123};globalThis.document={querySelector:()=>scroll};
  const requests=[],image=Buffer.alloc(12);image.writeUInt32LE(1,0);image.writeUInt32LE(1,4);

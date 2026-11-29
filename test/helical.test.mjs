@@ -1,3 +1,4 @@
+import {bridge} from './helpers/native-bridge.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
@@ -6,7 +7,7 @@ import os from 'node:os';
 import {NativeAdapter} from '../lib/native.mjs';
 import {HelicalAdapter,helicalSchema,helicalLayout,addHelicalLayout,validateHelical} from '../lib/helical.mjs';
 import {TrashActions,listTrash} from '../lib/trash.mjs';
-const bridge=process.env.RELION_DELUXE_BRIDGE;
+
 const layout=JSON.parse(await fs.readFile(new URL('../public/layout.json',import.meta.url)));
 test('Helical add-on has I/O and Running tabs, six fields, and follows the official initial-reference entry',()=>{
  const l=addHelicalLayout(layout),at=l.findIndex(x=>x.id===helicalLayout.id);
@@ -49,8 +50,9 @@ fs.writeFileSync(get('--pipeline_control')+'RELION_JOB_EXIT_SUCCESS','');}
   await a.submit('continue',helicalLayout,helicalSchema,{...values,crossover_distance:'88'},job,'');await a.call(['abort',job]);await waitFor('Aborted');
   assert.equal((await a.call(['state'])).jobs.length,2);
   const trash=new TrashActions(a);const plan=await trash.preview('delete',source,true);assert.equal(plan.jobs.length,2);await trash.execute('delete',plan.id);
-  const entries=await listTrash(project);const restore=await trash.preview('restore',entries[0].manifest);await trash.execute('restore',restore.id);
+  const entries=(await listTrash(project)).filter(e=>e.kind==='deleted');const restore=await trash.preview('restore',entries[0].manifest);await trash.execute('restore',restore.id);
   assert.equal((await a.call(['state'])).jobs.find(j=>j.name===job).type,1001);
-  const count=(await a.call(['state'])).counter;await fs.rename(executable,executable+'.disabled');await assert.rejects(a.submit('run',helicalLayout,helicalSchema,values,'',''),/not found/);assert.equal((await a.call(['state'])).counter,count);
+  const count=(await a.call(['state'])).counter;await fs.rename(executable,executable+'.disabled');base.env.PATH=bin; // Do not fall back to a real RELION installation.
+ await assert.rejects(a.submit('run',helicalLayout,helicalSchema,values,'',''),/not found/);assert.equal((await a.call(['state'])).counter,count);
  }finally{await fs.rm(project,{recursive:true,force:true});}
 });

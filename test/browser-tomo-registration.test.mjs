@@ -1,8 +1,9 @@
+import {bridge} from './helpers/native-bridge.mjs';
 import test from 'node:test';import assert from 'node:assert/strict';import fs from 'node:fs/promises';import os from 'node:os';import path from 'node:path';
 import {settingsStar} from '../lib/settings.mjs';
 import {NativeAdapter} from '../lib/native.mjs';
 import {tomoEditorInput,readTomoEditor,saveTomoEditor} from '../lib/tomo-editor.mjs';
-const bridge=process.env.RELIONDELUXE_TEST_BRIDGE;
+
 test('denoised-only input is validated, registered and continued without changing annotations',{skip:!bridge},async t=>{
  const project=await fs.mkdtemp(path.join(os.tmpdir(),'browser-tomo-'));t.after(()=>fs.rm(project,{recursive:true,force:true}));
  const adapter=new NativeAdapter(project,path.resolve(bridge),{...process.env,PATH:'',RELIONDELUXE_MODE:'tomo'});

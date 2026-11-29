@@ -1,3 +1,4 @@
+import {bridge} from './helpers/native-bridge.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
@@ -50,11 +51,11 @@ test('statistics cache invalidation, filtering with backup, undo and conflict pr
   await assert.rejects(filterParticles(root,[],adapter,job,context,{index:0,diameter:2,key:first.key,thresholds:{}}),/stale/);
  }finally{await fs.rm(root,{recursive:true,force:true});}
 });
-test('native picker filtering publishes mappings and undo restores coordinates',{skip:!process.env.RELION_DELUXE_BRIDGE},async()=>{
+test('native picker filtering publishes mappings and undo restores coordinates',{skip:!bridge},async()=>{
  const {NativeAdapter}=await import('../lib/native.mjs');
  const root=await fs.mkdtemp(path.join(os.tmpdir(),'native-quality-'));
  try{
-  const adapter=new NativeAdapter(root,path.resolve(process.env.RELION_DELUXE_BRIDGE));await adapter.call(['init']);
+  const adapter=new NativeAdapter(root,path.resolve(bridge));await adapter.call(['init']);
   const map=Buffer.alloc(1024+100*4);for(const [offset,value] of [[0,10],[4,10],[8,1],[12,2]])map.writeInt32LE(value,offset);
   for(let y=0;y<10;y++)for(let x=0;x<10;x++)map.writeFloatLE(x<5?2:5,1024+4*(y*10+x));
   await fs.writeFile(path.join(root,'a.mrc'),map);
