@@ -45,6 +45,8 @@ test('STA nested metadata checks follow optimisation → tomograms → tilts and
 test('Native STA schema, previews, scheduling, mode checks, deletion and restoration',{skip:!bridge},async()=>{
  const dir=await fs.mkdtemp(path.join(os.tmpdir(),'sta-native-')),a=new NativeAdapter(dir,path.resolve(bridge),{...process.env,RELIONDELUXE_MODE:'tomo'});
  try{
+  // These tests preview/schedule commands; they must never launch MPI.
+  const mpirun=path.join(dir,'fixture-mpirun');await fs.writeFile(mpirun,'#!/bin/sh\nexit 99\n',{mode:0o755});a.env.RELIONDELUXE_MPIRUN=mpirun;
   const nativeCatalog=await a.call(['schema']);assertNativeSchema(nativeCatalog,catalog);await a.call(['init']);
   const inputs={
    'Import tilt series':{movie_files:'Movies/*.mrc',mdoc_files:'MDOC/*.mdoc'},
@@ -79,6 +81,7 @@ test('STA idealized batch resolves resources, preserves mode and schedules nativ
  const {IdealPipelines}=await import('../lib/ideal-pipeline.mjs');
  const dir=await fs.mkdtemp(path.join(os.tmpdir(),'sta-batch-')),a=new NativeAdapter(dir,path.resolve(bridge),{...process.env,RELIONDELUXE_MODE:'tomo'});
  try{
+  const mpirun=path.join(dir,'fixture-mpirun');await fs.writeFile(mpirun,'#!/bin/sh\nexit 99\n',{mode:0o755});a.env.RELIONDELUXE_MPIRUN=mpirun;
   await a.call(['init']);
   const [imp]=pair('Import tilt series'),[motion]=pair('Motion correction'),[ctf]=pair('CTF estimation');
   const template={format:'RelionDeLuxe.ideal-pipeline',version:1,mode:'tomo',name:'STA preparation',inputs:{},steps:[
