@@ -19,6 +19,16 @@
 .editor-footer{margin-top:auto;flex:0 0 auto}#parameters.binarisation-parameters{max-height:none;display:flex;flex-direction:column;overflow:auto;min-width:0}.binarisation-parameters #fields{flex:1 0 auto;min-width:0;display:flex;flex-direction:column}.binarisation-parameters .mask-preview{flex:1 0 auto;min-width:0;display:flex;flex-direction:column}.binarisation-parameters .mask-viewport{flex:1 0 clamp(280px,45dvh,600px);height:clamp(280px,45dvh,600px);min-height:280px;min-width:0;background:var(--soft)}
 :root[data-theme=brazil]{color-scheme:light;--bg:#fff7c2;--panel:#fffef1;--soft:#edf7dc;--input:#fffef5;--text:#163d25;--muted:#4b6a42;--line:#a9c56d;--accent:#087b3f;--accent-soft:#d9efaa;--green:#087b3f;--shadow:0 2px 7px #196c2220;--log:#f6f9df;--danger:#a32d26}:root[data-theme=brazil] .topbar{background:linear-gradient(105deg,#ffdf00 0%,#f5eb61 48%,#b6df68 100%);border-bottom:3px solid #087b3f}:root[data-theme=brazil] .brand-mark,:root[data-theme=brazil] .primary{background:#087b3f;color:#ffeb52}:root[data-theme=brazil] .tabs button.active{background:#fff0a1;color:#066835}
 
+:root[data-theme=jamaica]{color-scheme:light;--bg:#f3f0d5;--panel:#fffdf0;--soft:#e4edd7;--input:#fffef5;--text:#171d17;--muted:#405246;--line:#9eb192;--accent:#176637;--accent-soft:#d5e7b7;--green:#176637;--shadow:0 2px 7px #101c1424;--log:#f3f4e5;--danger:#aa342a}
+:root[data-theme=jamaica] .topbar{background:linear-gradient(135deg,#101510 0% 25%,#f6cc28 25% 31%,#157343 31% 69%,#f6cc28 69% 75%,#101510 75%);color:#fff; border-bottom:3px solid #e8c326}
+:root[data-theme=jamaica] .topbar .brand small,:root[data-theme=jamaica] .topbar .theme-label{color:#fff}
+:root[data-theme=jamaica] .brand-mark{background:#f6cc28;color:#161b15}
+:root[data-theme=jamaica] .primary{background:#176637;color:#fff}
+:root[data-theme=guinea]{color-scheme:light;--bg:#fff4d9;--panel:#fffdf2;--soft:#eaf2db;--input:#fffefa;--text:#332a20;--muted:#5b5645;--line:#d5c78e;--accent:#a3212a;--accent-soft:#ffe5af;--green:#177844;--shadow:0 2px 7px #7c291e22;--log:#fcf6df;--danger:#a3212a}
+:root[data-theme=guinea] .topbar{background:#fff4d9;color:#332a20;border-bottom:5px solid transparent;border-image:linear-gradient(to right,#ce2533 0% 33.33%,#f3d342 33.33% 66.66%,#16834c 66.66%) 1}
+:root[data-theme=guinea] .topbar .brand small,:root[data-theme=guinea] .topbar .theme-label{color:#242018}
+:root[data-theme=guinea] .brand-mark{background:#a3212a;color:#fff}
+:root[data-theme=guinea] .primary{background:#a3212a;color:#fff}
 :root[data-theme=france]{color-scheme:light;--bg:#eef3fc;--panel:#ffffff;--soft:#f2f5fb;--input:#ffffff;--text:#172b51;--muted:#536580;--line:#bac8df;--accent:#173f96;--accent-soft:#e4ecfc;--green:#237347;--shadow:0 2px 7px #173f9618;--log:#f5f7fc;--danger:#b82036}
 :root[data-theme=france] .topbar{background:linear-gradient(100deg,#dce7ff,#fff 50%,#ffe2e6);border-bottom:3px solid transparent;border-image:linear-gradient(to right,#002395 0% 33.33%,#fff 33.33% 66.66%,#ed2939 66.66%) 1}
 :root[data-theme=france] .brand-mark{background:linear-gradient(90deg,#002395 0% 33.33%,#fff 33.33% 66.66%,#ed2939 66.66%);color:#172b51}

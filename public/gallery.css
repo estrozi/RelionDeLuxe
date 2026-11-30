@@ -24,3 +24,6 @@
 .screening-gallery figure.preview-unavailable{border-color:#c33}
 
 #gallery figure .class-members{display:block;margin:3px 4px 3px auto;width:max-content;font-size:11px;line-height:1.4;padding:1px 5px;border:1px solid currentColor;border-radius:3px;color:inherit;text-decoration:none}#gallery figure .class-members:hover{background:var(--accent,#2373a1);color:#fff}
+
+html[data-theme=jamaica]{background:#f3f0d5;color:#171d17}html[data-theme=jamaica] .controls{background:#e4edd7}html[data-theme=jamaica] figure{background:#fffdf0;border-color:#9eb192}
+html[data-theme=guinea]{background:#fff4d9;color:#332a20}html[data-theme=guinea] .controls{background:#eaf2db}html[data-theme=guinea] figure{background:#fffdf2;border-color:#d5c78e}

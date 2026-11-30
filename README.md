@@ -29,6 +29,20 @@ sh scripts/start.sh --project /absolute/path/to/project
 
 The builder asks before cloning a missing RELION source directory. See the installation guide for existing source trees, environment selection, and upgrades.
 
+### Using an SBGrid RELION installation
+
+In a bash shell, load your site's SBGrid setup **before building the adapter and starting the server**. Use the same RELION release for the adapter source and the installed binaries (5.0.1 or 5.1.1):
+
+```sh
+source /programs/sbgrid.shrc
+# Select your site's RELION version using its normal SBGrid procedure.
+export RELIONDELUXE_RELION=/programs/x86_64-linux/relion/5.1.1_cu12.2 # example; use your installed root containing bin/
+python3 scripts/build_bridge.py relion-source --relion-version 5.1.1 --output build
+sh scripts/start.sh --project /absolute/path/to/project
+```
+
+`RELIONDELUXE_RELION` puts the chosen installation's `bin/` first in the server and job PATH, including its `relion_python_*` tools. If SBGrid's Node wrapper does not work, set `RELIONDELUXE_NODE` to an absolute path to a working Node.js 18.19.1+ executable and rerun the direct launcher. For site-specific tools, `RELIONDELUXE_TOPAZ` and `RELIONDELUXE_CLASS_RANKER` accept absolute executable paths; `RELIONDELUXE_MPIRUN` can select an MPI launcher, though detected SBGrid startup selects `mpirun.relion` automatically. Verify the MPI launcher is compatible with your RELION build. SBGrid STA tomogram denoising is unavailable. See [installation](docs/installation.md) and [configuration](docs/configuration.md) for details.
+
 ## Features
 
 - SPA and STA job editors using native RELION job schemas and command generation.

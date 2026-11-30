@@ -5,7 +5,7 @@ const $=s=>document.querySelector(s),params=new URLSearchParams(location.hash.sl
 const file=params.get('file')||'',token=params.get('token')||sessionStorage.getItem('relion-token')||'';
 if(token)sessionStorage.setItem('relion-token',token);
 params.delete('token');history.replaceState(null,'',location.pathname+'#'+params);
-const themes={light:'#f6f8fa',dark:'#18232f',brazil:'#fff7c2',france:'#eef3fc'};
+const themes={light:'#f6f8fa',dark:'#18232f',brazil:'#fff7c2',france:'#eef3fc',jamaica:'#f3f0d5',guinea:'#fff4d9'};
 const theme=Object.hasOwn(themes,params.get('theme'))?params.get('theme'):'light';
 document.documentElement.dataset.theme=theme;$('#theme').value=theme;
 $('#filename').textContent=file;document.title=file.split('/').pop()+' · 3D viewer';
