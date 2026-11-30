@@ -1,5 +1,6 @@
 import {requestId} from './request-id.js';
 import {toggleScreeningSelection,screeningCandidates} from './screening-selection.js';
+import {previewPower,screeningPowerSummary,screeningPowerClass} from './screening-power.js';
 const $=s=>document.querySelector(s),params=new URLSearchParams(location.hash.slice(1));
 const job=params.get('screening'),token=params.get('token')||sessionStorage.getItem('relion-token')||'';
 if(token)sessionStorage.setItem('relion-token',token);
@@ -9,7 +10,7 @@ document.title='Screening · '+job;
 document.body.classList.add('screening-gallery');
 $('h1').textContent='RelionDeLuxe · Screening';
 $('#file').textContent=job;
-$('.note').textContent='Select good images by clicking their previews. Shift-click selects a range (including across pages). Save starts copying the selected full-size files into Movies or Micrographs, determined automatically.';
+$('.note').textContent='Select good images by clicking their previews. Shift-click selects a range (including across pages). Preview power is the mean squared luminance of a 64 × 64 sample of each JPEG, not a measurement of the full-size movie. Red marks low power and magenta marks high power relative to this batch. Marked outliers are excluded from selection; adjusting the factors can restore them. Save starts copying the selected full-size files into Movies or Micrographs.';
 $('#selection-controls p').textContent='Selections span all pages. Red borders mark selected images. Continue rescans the collection; previously copied files and same-size manual copies matching this collection are permanently deleted from the output folder when deselected and saved. Source files are never deleted. Closing this tab leaves the job available to resume.';
 for(const id of ['image-source','label','contrast','brightness','palette','invert','orient'])$('#'+id).closest('label').hidden=true;
 $('#native').hidden=true;$('#slice-direction').hidden=true;$('#selection-controls').hidden=false;
@@ -24,7 +25,65 @@ help.append(summary,$('.note'),$('#selection-controls p'));$('header').append(he
 const toolbar=$('.controls');toolbar.append(controls);
 const excludedNotice=document.createElement('span');excludedNotice.id='screening-excluded';excludedNotice.hidden=true;controls.append(excludedNotice);
 const sort=document.createElement('option');sort.value='relative';sort.textContent='Collection path';$('#sort').append(sort);
+const powerSort=document.createElement('option');powerSort.value='power';powerSort.textContent='Preview power';powerSort.disabled=true;$('#sort').append(powerSort);
+const powerControls=document.createElement('div');powerControls.className='screening-power-controls';
+const analyze=document.createElement('button');analyze.type='button';analyze.textContent='Analyze preview powers';
+const red=document.createElement('input');red.type='number';red.min='0';red.step='0.1';red.value='2';red.setAttribute('aria-label','Red lower power standard deviation factor');
+const magenta=document.createElement('input');magenta.type='number';magenta.min='0';magenta.step='0.1';magenta.value='3';magenta.setAttribute('aria-label','Magenta upper power standard deviation factor');
+const redLabel=document.createElement('label');redLabel.textContent='Red: average − ';redLabel.append(red,document.createTextNode(' × stddev'));
+const magentaLabel=document.createElement('label');magentaLabel.textContent='Magenta: average + ';magentaLabel.append(magenta,document.createTextNode(' × stddev'));
+const powerStatus=document.createElement('span');powerStatus.id='screening-power-status';powerStatus.setAttribute('role','status');
+powerControls.append(analyze,redLabel,magentaLabel,powerStatus);toolbar.append(powerControls);
+redLabel.hidden=true;magentaLabel.hidden=true;
 let info,chosen=new Set(),page=0,ordered=[],pageRows=[],anchor=null,saving=false,generation=0;
+let powers=new Map(),powerStats=null,analyzing=false,powerAbort=null;
+const factors=()=>[red,magenta].map(input=>input.value===''?NaN:Number(input.value));
+function outlier(row){
+ if(!powerStats)return null;
+ const [low,high]=factors();return screeningPowerClass(powers.get(row.index),powerStats,low,high);
+}
+function eligible(row){return !outlier(row);}
+function applyPowerLimits(){
+ if(!powerStats)return;
+ const [low,high]=factors();
+ if(![low,high].every(n=>Number.isFinite(n)&&n>=0)){powerStatus.textContent='Enter non-negative red and magenta factors.';return;}
+ const before=chosen.size;
+ chosen=new Set(info.rows.filter(row=>chosen.has(row.index)&&eligible(row)).map(row=>row.index));
+ const excluded=info.rows.reduce((n,row)=>n+!!outlier(row),0);
+ powerStatus.textContent='Mean '+powerStats.average.toFixed(4)+' · stddev '+powerStats.stddev.toFixed(4)+' · '+powerStats.count.toLocaleString()+' measured · '+excluded.toLocaleString()+' outliers'+(before>chosen.size?' · '+(before-chosen.size)+' deselected':'');
+ render();
+}
+red.oninput=applyPowerLimits;magenta.oninput=applyPowerLimits;
+analyze.onclick=async()=>{
+ if(analyzing){powerAbort?.abort();return;}
+ if(!info?.rows.length)return;
+ analyzing=true;powerAbort=new AbortController();analyze.textContent='Cancel analysis';
+ const signal=powerAbort.signal,measured=new Map(),rows=info.rows;let cursor=0,done=0,failed=0,lastPaint=0;
+ try{
+  await Promise.all(Array.from({length:6},async()=>{
+   const canvas=document.createElement('canvas');canvas.width=canvas.height=64;const context=canvas.getContext('2d',{willReadFrequently:true});
+   while(cursor<rows.length&&!signal.aborted){
+    const row=rows[cursor++];let bitmap;
+    try{
+     const response=await fetch('/api/'+route('screening-image')+'&index='+row.index,{headers:{'X-Relion-Token':token},signal});
+     if(!response.ok)throw Error('Preview unavailable');
+     bitmap=await createImageBitmap(await response.blob());if(signal.aborted)break;
+     context.drawImage(bitmap,0,0,64,64);
+     measured.set(row.index,previewPower(context.getImageData(0,0,64,64).data));
+    }catch(e){if(signal.aborted)break;failed++;}
+    finally{bitmap?.close();done++;}
+    if(done===rows.length||Date.now()-lastPaint>250){lastPaint=Date.now();powerStatus.textContent='Analyzing JPEG powers: '+done.toLocaleString()+' / '+rows.length.toLocaleString()+'…';}
+   }
+  }));
+  if(signal.aborted){powerStatus.textContent='Power analysis cancelled. Previous results, if any, remain available.';return;}
+  powers=measured;powerStats=screeningPowerSummary(measured.values());powerSort.disabled=!powerStats.count;
+  redLabel.hidden=magentaLabel.hidden=!powerStats.count;
+  if(!powerStats.count){powerStatus.textContent='No preview powers could be measured.';return;}
+  applyPowerLimits();
+  if(failed)powerStatus.textContent+=' · '+failed.toLocaleString()+' previews unavailable';
+ }catch(e){powerStatus.textContent='Power analysis failed: '+e.message;}
+ finally{analyzing=false;powerAbort=null;analyze.textContent='Analyze preview powers';}
+};
 const status=text=>$('#status').textContent=text;
 async function request(route,body){
  const response=await fetch('/api/'+route,{method:body?'POST':'GET',headers:{'X-Relion-Token':token,...(body?{'Content-Type':'application/json','X-Request-ID':requestId()}: {})},...(body?{body:JSON.stringify(body)}:{})});
@@ -39,20 +98,21 @@ function updateSelection(){
 }
 function toggle(index,event){
  if(saving||!info?.writable)return;
- ({chosen,anchor}=toggleScreeningSelection(chosen,ordered.map(r=>r.index),index,anchor,event.shiftKey));
+ if(!eligible(info.rows.find(row=>row.index===index)))return;
+ ({chosen,anchor}=toggleScreeningSelection(chosen,ordered.filter(eligible).map(r=>r.index),index,anchor,event.shiftKey));
  updateSelection();
 }
 async function render(){
  if(!info)return;
  const rev=++generation;$('#gallery').replaceChildren();
- const key=$('#sort').value;ordered=[...info.rows].sort((a,b)=>{const n=key==='relative'?a.relative.localeCompare(b.relative):a.index-b.index;return $('#descending').checked?-n:n;});
+ const key=$('#sort').value;ordered=[...info.rows].sort((a,b)=>{if(key==='power'){const ap=powers.get(a.index),bp=powers.get(b.index);if(!Number.isFinite(ap))return Number.isFinite(bp)?1:a.index-b.index;if(!Number.isFinite(bp))return -1;const n=ap-bp||a.index-b.index;return $('#descending').checked?-n:n;}const n=key==='relative'?a.relative.localeCompare(b.relative):a.index-b.index;return $('#descending').checked?-n:n;});
  const pages=Math.max(1,Math.ceil(ordered.length/64));page=Math.max(0,Math.min(page,pages-1));pageRows=ordered.slice(page*64,page*64+64);
  $('#page').textContent=(page+1)+' / '+pages+' · '+ordered.length+' previews';$('#prev').disabled=!page;$('#next').disabled=page>=pages-1;
  const queue=pageRows.map(row=>{
   const figure=document.createElement('figure'),canvas=document.createElement('canvas');
-  figure.className='selectable';figure.dataset.index=row.index;figure.tabIndex=0;figure.setAttribute('role','button');figure.setAttribute('aria-label','Select '+row.relative);
-  figure.title=row.relative+(row.error?'\n'+row.error:'\n'+row.source);
-  figure.append(canvas);figure.onclick=e=>toggle(row.index,e);figure.onkeydown=e=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();toggle(row.index,e);}};
+  figure.className='selectable';const flag=outlier(row);if(flag)figure.classList.add('power-'+flag);figure.dataset.index=row.index;figure.tabIndex=0;figure.setAttribute('role','button');figure.setAttribute('aria-disabled',String(!!flag));figure.setAttribute('aria-label',(flag?'Outlier, not selectable: ':'Select ')+row.relative);
+  const power=powers.get(row.index);figure.title=row.relative+(row.error?'\n'+row.error:'\n'+row.source)+(Number.isFinite(power)?'\nJPEG power: '+power.toFixed(5)+(flag?' ('+(flag==='low'?'low / red':'high / magenta')+')':''):'');
+  figure.append(canvas);if(Number.isFinite(power))figure.append(Object.assign(document.createElement('figcaption'),{textContent:'Power '+power.toFixed(4)}));figure.onclick=e=>toggle(row.index,e);figure.onkeydown=e=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();toggle(row.index,e);}};
   $('#gallery').append(figure);return {row,canvas,figure};
  });updateSelection();
  let cursor=0;
@@ -68,9 +128,9 @@ async function render(){
 $('#size').oninput=()=>document.documentElement.style.setProperty('--tile',$('#size').value+'px');
 $('#prev').onclick=()=>{page--;render();};$('#next').onclick=()=>{page++;render();};
 for(const id of ['sort','descending'])$('#'+id).onchange=()=>{page=0;anchor=null;render();};
-all.onclick=()=>{if(!info?.writable||saving)return;chosen=new Set(info.rows.map(r=>r.index));updateSelection();};
-invert.onclick=()=>{if(!info?.writable||saving)return;chosen=new Set(info.rows.filter(r=>!chosen.has(r.index)).map(r=>r.index));anchor=null;updateSelection();};
-$('#select-page').onclick=()=>{if(!info?.writable||saving)return;pageRows.forEach(r=>chosen.add(r.index));updateSelection();};
+all.onclick=()=>{if(!info?.writable||saving)return;chosen=new Set(info.rows.filter(eligible).map(r=>r.index));updateSelection();};
+invert.onclick=()=>{if(!info?.writable||saving)return;chosen=new Set(info.rows.filter(r=>eligible(r)&&!chosen.has(r.index)).map(r=>r.index));anchor=null;updateSelection();};
+$('#select-page').onclick=()=>{if(!info?.writable||saving)return;pageRows.filter(eligible).forEach(r=>chosen.add(r.index));updateSelection();};
 $('#clear-selection').onclick=()=>{if(!info?.writable||saving)return;chosen.clear();anchor=null;updateSelection();};
 download.onclick=async()=>{try{const response=await request(route('screening-script')),url=URL.createObjectURL(await response.blob()),link=document.createElement('a');link.href=url;link.download='copy_selected.sh';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}catch(e){status(e.message);}};
 $('#save-selection').onclick=async()=>{

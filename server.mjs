@@ -189,7 +189,7 @@ if(!demo&&await fs.stat(path.join(project,'default_pipeline.star')).catch(()=>nu
  const checked=new Set();for(const j of snapshot.jobs)if([1,2,18,9,10,15].includes(j.type)&&!checked.has(j.type)){await adapter.call(['job',j.name]);checked.add(j.type);}
 }
 if(denoiseDisabledReason){const submit=adapter.submit.bind(adapter);adapter.submit=(action,l,...rest)=>{if(l.id===58)throw Error(denoiseDisabledReason);return submit(action,l,...rest);};}
-{const submit=adapter.submit.bind(adapter);adapter.submit=(action,l,s,values,...rest)=>submit(action,l,s,cluster?values:{...values,do_queue:'No'},...rest);}
+{const submit=adapter.submit.bind(adapter);adapter.submit=(action,l,s,values,...rest)=>submit(action,l,s,cluster||!s.options.some(field=>field.key==='do_queue')?values:{...values,do_queue:'No'},...rest);}
 const idealPipelines=new IdealPipelines({project,adapter,layout,catalog,defaults:projectDefaults,readRoots,demo});
 const pinnedDrafts=new PinnedDrafts(idealPipelines);
 const token=randomBytes(32).toString('hex');
