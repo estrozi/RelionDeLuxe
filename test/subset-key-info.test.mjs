@@ -39,5 +39,5 @@ test('Subset output rows determine selected item count for micrographs',async t=
  await fs.writeFile(path.join(dir,'job.star'),'data_joboptions_values\nloop_\n_rlnJobOptionVariable\n_rlnJobOptionValue\nfn_mic MotionCorr/job001/corrected_micrographs.star\n');
  await fs.writeFile(path.join(dir,'micrographs.star'),'data_micrographs\nloop_\n_rlnMicrographName\na.mrc\nb.mrc\n');
  const enrich=jobInfoEnricher(root,[{id:7,name:'Subset selection'}]);
- assert.equal((await enrich({jobs:[{name:'Select/job004/',type:7,status:'Succeeded',outputs:['Select/job004/micrographs.star']}]})).jobs[0].keyInfo,'2 selected items');
+ assert.equal((await enrich({jobs:[{name:'Select/job004/',type:7,status:'Succeeded',outputs:['Select/job004/micrographs.star']}]})).jobs[0].keyInfo,'2 items');
 });

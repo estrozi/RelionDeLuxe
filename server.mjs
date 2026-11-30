@@ -307,7 +307,7 @@ async function post(url,b){
   const values=validateValues(s,b.values);if(tomo&&l.name==='Pick tomograms')values.do_queue='No';polishingTrainingResources(l,values,await projectDefaults.read());if(!cluster&&'do_queue' in values)values.do_queue='No';normalizeClassification(l,values);classificationAlignmentGpu(l,values);pickingGpu(l,values,{},'');validateAlias(b.alias||'');
   if(b.existing){const j=await currentJob(b.existing);if(j.type!==type)throw new Error('Job type mismatch');if(j.status==='Running'){if(l.name==='Exclude tilt-images'&&url.pathname==='/api/continue'){await exclusionContext(b.existing);return {name:b.existing,browserExclusion:true};}if(l.name==='Pick tomograms'&&url.pathname==='/api/continue'){await tomoEditingContext(b.existing);return {name:b.existing,browserTomo:true};}if(l.name==='Manual picking'&&url.pathname==='/api/continue'){if(tomo||demo)throw Error('Browser picking recovery is available for native SPA Manual picking jobs.');const saved=await adapter.call(['job',b.existing]);await resumeManualPicker(project,readRoots,saved.values,file=>jobFile(b.existing,file));return {name:b.existing,browserPicking:true};}throw new Error('Cannot resubmit a running job');}}
   if(b.executionRevision!==undefined&&b.executionRevision!==await projectDefaults.revision())throw Error('Project computing settings changed. Refresh the browser, reload the job and review its Running settings before submitting.');
-  if(!tomo&&!demo&&l.name==='CTF estimation'){const power=await ctfPowerSpectra(project,adapter,await adapter.call(['state']),values.input_star_mics,layout.find(l=>l.name==='Motion correction').id);if(power.disabled)values.use_given_ps='No';}
+  if(!tomo&&!demo&&l.name==='CTF estimation'){const power=await ctfPowerSpectra(project,adapter,await adapter.call(['state']),values.input_star_mics,layout.find(l=>l.name==='Motion correction').id,readRoots);if(power.disabled)values.use_given_ps='No';}
   if(l.name==='Auto-picking'&&values.continue_manual==='Yes'){
    const saved=b.existing?(await adapter.call(['job',b.existing])).values:null;
    if([values,saved].some(v=>v?.do_topaz==='Yes'&&v.do_topaz_train==='Yes'))throw Error('Topaz training jobs cannot be continued manually: they produce a trained model, not particle picks. Run a Topaz picking job with that model first.');
@@ -652,7 +652,7 @@ const server=http.createServer(async(req,res)=>{
     if(kind==='stdout'){const entries=await fs.readdir(path.dirname(logPath),{withFileTypes:true});const candidates=entries.filter(e=>(e.isFile()||e.isSymbolicLink())&&/^run_it\d+_(optimiser\.star|(?:half1_)?class001\.mrc)$/.test(e.name));result.iterationFiles=(await Promise.all(candidates.map(async e=>await fs.stat(path.join(path.dirname(logPath),e.name)).then(s=>s.isFile()?name+e.name:null,()=>null)))).filter(Boolean);}
     return json(res,200,result);
    }
-   if(url.pathname==='/api/motion-output-defaults')return json(res,200,tomo?await motionOutputDefaults(project,adapter,await adapter.call(['state']),url.searchParams.get('input'),layout.find(l=>l.name==='Motion correction').id):{});
+   if(url.pathname==='/api/motion-output-defaults')return json(res,200,tomo?await motionOutputDefaults(project,adapter,await adapter.call(['state']),url.searchParams.get('input'),layout.find(l=>l.name==='Motion correction').id,readRoots):{});
    if(url.pathname==='/api/motion-nyquist'){
     const input=url.searchParams.get('input'),state=await adapter.call(['state']),source=state.jobs.find(job=>(job.outputs||[]).includes(input));
     if(!source)return json(res,200,{nyquist:null});
@@ -660,7 +660,7 @@ const server=http.createServer(async(req,res)=>{
     return json(res,200,{nyquist:Number.isFinite(pixel)&&pixel>0?2*pixel:null,source:source.name});
    }
    if(url.pathname==='/api/cryocare-training-defaults')return json(res,200,tomo&&!demo?await cryocareTrainingDefault({project,readRoots,input:url.searchParams.get('input')}):{value:''});
-   if(url.pathname==='/api/ctf-power-spectra')return json(res,200,await ctfPowerSpectra(project,adapter,await adapter.call(['state']),url.searchParams.get('input'),layout.find(l=>l.name==='Motion correction').id));
+   if(url.pathname==='/api/ctf-power-spectra')return json(res,200,await ctfPowerSpectra(project,adapter,await adapter.call(['state']),url.searchParams.get('input'),layout.find(l=>l.name==='Motion correction').id,readRoots));
    if(url.pathname==='/api/next-job-template'){
     const name=url.searchParams.get('job'),job=await currentJob(name);
     const root=await nextJobRoot(ROOT,project),file=url.searchParams.get('file'),mode=tomo?'tomo':'spa';

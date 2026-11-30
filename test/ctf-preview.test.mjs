@@ -70,3 +70,18 @@ for(const tomo of [false,true])test(`preview refresh excludes previous image (${
  const single=serialize('micrographs',['rlnMicrographName'],[['a.mrc']]);await fs.writeFile(path.join(root,tomo?'series.star':'input.star'),single);
  assert.equal((await run(3,'a.mrc')).micrograph,'a.mrc');
 });
+
+test('preview forwards saved spectra and reports the CTFFIND diagnostic on failure',async t=>{
+ const root=await fixture(t);await fs.writeFile(path.join(root,'input.star'),optics+mics);
+ await assert.rejects(ctfPreview(root,[],{values:{input_star_mics:'input.star',use_given_ps:'Yes'},seed:'draft'},{
+  resolve:async()=>'/bin/true',
+  execute:async(_runner,args,{cwd})=>{
+   assert(args.includes('--use_given_ps'));
+   const input=parseStar(await fs.readFile(path.join(cwd,'input.star'),'utf8'));
+   const mic=input.find(b=>b.name==='micrographs').tables[0].rows[0];
+   assert.match(mic.rlnCtfPowerSpectrum,/^rlnCtfPowerSpectrum-/);
+   await fs.writeFile(path.join(cwd,'output','sample_ctffind4.log'),'CTFFIND input error: invalid spectrum\n');
+   throw Error('command failed');
+  }
+ }),/CTFFIND input error: invalid spectrum/);
+});
