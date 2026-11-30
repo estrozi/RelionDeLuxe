@@ -53,3 +53,13 @@ test('STA alignment method and reconstruction count',()=>{
  assert.equal(keyInfo('Reconstruct tomograms',{},' + Reconstructing 5 tomograms:\n + Reconstructing 2 tomograms:\nDone'),'2 tomograms');
  assert.equal(keyInfo('Reconstruct tomograms',{},' + Reconstructing ...'),'');
 });
+
+test('Screening summary counts saved selected movies and micrographs',async t=>{
+ const {jobInfoEnricher}=await import('../lib/job-key-info.mjs');
+ const root=await fs.mkdtemp(path.join((await import('node:os')).tmpdir(),'screening-info-'));t.after(()=>fs.rm(root,{recursive:true,force:true}));
+ const dir=path.join(root,'External/job005');await fs.mkdir(dir,{recursive:true});
+ await fs.writeFile(path.join(dir,'job.star'),'data_joboptions_values\nloop_\n_rlnJobOptionVariable\n_rlnJobOptionValue\nparam1_label screening_config\n');
+ await fs.writeFile(path.join(dir,'selected.json'),JSON.stringify({revision:'test',indices:[1,3,5]}));
+ const enrich=jobInfoEnricher(root,[{id:1002,name:'Screening'}]);
+ assert.equal((await enrich({jobs:[{name:'External/job005/',type:1002,status:'Succeeded'}]})).jobs[0].keyInfo,'3 selected movies/micrographs');
+});
