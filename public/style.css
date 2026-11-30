@@ -702,3 +702,5 @@ body>.topbar{position:sticky;top:0;z-index:30}
 .log-diameter-pair>.field>input:not([type=range]){grid-column:2;grid-row:1;width:100%;padding:5px 3px}
 .log-diameter-pair>.field>.log-diameter-slider{grid-column:3;grid-row:1;margin:0}
 .log-diameter-pair>.field>.help{grid-column:4;grid-row:1}
+
+.screening-count{grid-column:2 / -1;color:var(--muted);font-size:11px;line-height:1.4}

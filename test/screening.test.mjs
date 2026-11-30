@@ -6,7 +6,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
 import {spawnSync} from 'node:child_process';
-import {prepareScreening,saveScreening,copyScreenedFiles,selectedScreeningRows,validateScreening,ScreeningAdapter,screeningLayout,screeningSchema,SCREENING} from '../lib/screening.mjs';
+import {countScreeningImages,prepareScreening,saveScreening,copyScreenedFiles,selectedScreeningRows,validateScreening,ScreeningAdapter,screeningLayout,screeningSchema,SCREENING} from '../lib/screening.mjs';
 import {NativeAdapter} from '../lib/native.mjs';
 import {syncConvergenceScroll} from '../public/convergence.js';
 test('2D plots scroll together in either direction',()=>{
@@ -42,6 +42,21 @@ test('screening copies only previews, copies selected data, handles quoted paths
   assert.throws(()=>validateScreening({...f.values,destination_folder:'../bad'}),/project-relative/);
  }finally{await fs.rm(f.root,{recursive:true,force:true});}
 });
+test('screening counts previews quickly and prepares only the selected thousand-image batch',async()=>{
+ const f=await fixture();try{
+  const folder=path.join(f.source,'GridSquare/Data');
+  for(let i=4;i<=1001;i++)await fs.writeFile(path.join(folder,'FoilHole_'+String(i).padStart(4,'0')+'_Data_123.jpg'),'jpeg');
+  await fs.symlink(folder,path.join(f.source,'duplicate-link'));
+  assert.equal(await countScreeningImages(f.project,[f.source],f.source),1001);
+  await fs.mkdir(path.join(f.project,'External/job001'),{recursive:true});
+  const manifest=await prepareScreening(f.project,[f.source],'External/job001/',{...f.values,screening_batch:'2'});
+  assert.equal(manifest.rows.length,1);
+  assert(manifest.rows[0].relative.endsWith('FoilHole_1001_Data_123.jpg'));
+  await assert.rejects(fs.stat(path.join(f.project,'JPGs/External/job001/GridSquare/Data/FoilHole_001_Data_123.jpg')),/ENOENT/);
+  await fs.mkdir(path.join(f.project,'External/job002'),{recursive:true});
+  await assert.rejects(prepareScreening(f.project,[f.source],'External/job002/',{...f.values,screening_batch:'3'}),/outside the collection/);
+ }finally{await fs.rm(f.root,{recursive:true,force:true});}
+});
 test('ambiguous full-size extensions require explicit selection',async()=>{
  const f=await fixture();try{
   await fs.writeFile(path.join(f.source,'GridSquare/Data/FoilHole_001_Data_123_Fractions.mrc'),'MRC');
@@ -64,7 +79,7 @@ test('native External screening retains pipeline accounting and finishes after s
   assert.equal(result.browserScreening,true);
   const manifest=await wait(()=>fs.readFile(path.join(f.project,job,'screening.json'),'utf8').then(JSON.parse,()=>null));
   const state=await adapter.call(['state']);assert.equal(state.jobs.find(j=>j.name===job).type,SCREENING);
-  assert.deepEqual((await adapter.call(['job',job])).values,f.values);
+  assert.deepEqual((await adapter.call(['job',job])).values,validateScreening(f.values));
   await saveScreening(f.project,[f.source],job,manifest.revision,[0]);
   await wait(()=>fs.stat(path.join(f.project,job,'RELION_JOB_EXIT_SUCCESS')).catch(()=>null));
   const refreshed=await adapter.call(['refresh']);const finished=refreshed.jobs.find(j=>j.name===job);

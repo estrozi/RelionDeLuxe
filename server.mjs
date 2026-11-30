@@ -47,7 +47,7 @@ import {sequentialDefaults} from './lib/sequential-defaults.mjs';
 import {motionGainReference} from './lib/motion-gain.mjs';
 import {workstationDefaults,pickingGpu,polishingTrainingResources} from './public/workstation-defaults.js';
 import {exoticStarInputs} from './lib/inputs.mjs';
-import {SCREENING,ScreeningAdapter,screeningSchema,screeningLayout,screeningManifest,saveScreening,localPath} from './lib/screening.mjs';
+import {SCREENING,ScreeningAdapter,screeningSchema,screeningLayout,screeningManifest,saveScreening,localPath,countScreeningImages} from './lib/screening.mjs';
 import {convergence} from './lib/convergence.mjs';
 import {autopickManualSettings} from './lib/browser-picker.mjs';
 import {importFrames} from './lib/import-frames.mjs';
@@ -125,7 +125,14 @@ const detectedResources=!cluster&&!demo?await detectLocalResources():{};
 const projectDefaults=new ProjectDefaults(project,demo,{sbgrid:usingSBGrid,resources:{...detectedResources,...(cluster?{qsubscript:'/usr/local/slurm/relion_gpu'}:{})},localOnly:!cluster});
 let port=Number(get('--port','4310'));
 if(!Number.isInteger(port)||port<1||port>65535)throw new Error('Invalid port');
-const readRoots=[];for(let i=0;i<args.length;i++)if(args[i]==='--read-root')readRoots.push(await fs.realpath(args[++i]));
+const readRoots=[];let screeningReadRoot='';
+for(let i=0;i<args.length;i++){
+ const arg=args[i];if(arg!=='--read-root'&&!arg.startsWith('--read-root='))continue;
+ const root=arg==='--read-root'?args[++i]:arg.slice('--read-root='.length);
+ if(!root||root.startsWith('--'))throw Error('--read-root requires a directory path.');
+ if(!screeningReadRoot)screeningReadRoot=path.resolve(root);
+ readRoots.push(await fs.realpath(root));
+}
 const layout=tomo?JSON.parse(await fs.readFile(path.join(ROOT,'public/layout-tomo.json'),'utf8')):[screeningLayout,...addHelicalLayout(JSON.parse(await fs.readFile(path.join(ROOT,'public/layout.json'),'utf8')))];
 layout.splice(layout.findIndex(l=>l.name==='Mask creation')+1,0,maskRescaleLayout);
 for(const l of layout)if(!tomo&&['3D classification','3D auto-refine'].includes(l.name))l.overrides={...l.overrides,trust_ref_size:'No'};
@@ -602,7 +609,8 @@ const server=http.createServer(async(req,res)=>{
    if(url.pathname==='/api/picking-micrograph-statistics'){const job=url.searchParams.get('job'),context=await pickingContext(job,url.searchParams.get('readonly')==='1'),index=Number(url.searchParams.get('index'));if(!Number.isInteger(index)||!context.mics[index])throw Error('Invalid micrograph');return json(res,200,await micrographStatistics(project,readRoots,context.mics[index]));}
    if(url.pathname==='/api/picking-statistics'){const job=url.searchParams.get('job'),context=await pickingContext(job);return json(res,200,await workerParticleStatistics(project,readRoots,job,context,Number(url.searchParams.get('index')),url.searchParams.get('diameter')));}
    if(url.pathname==='/api/executable-health')return json(res,200,await executableProbe(url.searchParams.get('key'),url.searchParams.get('value')||'',{cwd:project,force:url.searchParams.get('retry')==='1'}));
-   if(url.pathname==='/api/config')return json(res,200,{nextJobs:await loadNextDefinitions(await nextJobRoot(ROOT,project,{seed:!demo&&!readonly&&await hasProject()}),tomo?'tomo':'spa',layout,catalog),version:releaseVersion,relionVersions,executionDefaults:await projectDefaults.read(),executionRevision:await projectDefaults.revision(),executionKeys,cluster,submissionScripts,detectedResources,denoiseDisabledReason,mode:tomo?'tomo':'spa',demo,readonly,debug,project:demo?(tomo?'STA tutorial · demonstration':'SPA tutorial · demonstration'):project,catalog,layout,provenance,initialized:await hasProject()});
+   if(url.pathname==='/api/screening-count'){if(req.method!=='GET')return json(res,405,{error:'Method not allowed'});return json(res,200,{count:await countScreeningImages(project,readRoots,url.searchParams.get('path'))});}
+   if(url.pathname==='/api/config')return json(res,200,{screeningReadRoot,nextJobs:await loadNextDefinitions(await nextJobRoot(ROOT,project,{seed:!demo&&!readonly&&await hasProject()}),tomo?'tomo':'spa',layout,catalog),version:releaseVersion,relionVersions,executionDefaults:await projectDefaults.read(),executionRevision:await projectDefaults.revision(),executionKeys,cluster,submissionScripts,detectedResources,denoiseDisabledReason,mode:tomo?'tomo':'spa',demo,readonly,debug,project:demo?(tomo?'STA tutorial · demonstration':'SPA tutorial · demonstration'):project,catalog,layout,provenance,initialized:await hasProject()});
    if(url.pathname==='/api/convergence'){const job=await currentJob(url.searchParams.get('job'));const name=layout.find(l=>l.id===job.type)?.name;if(!['2D classification','3D classification','3D auto-refine'].includes(name))throw Error('Select a classification or 3D auto-refine job.');return json(res,200,await convergence(project,readRoots,job.name,name==='2D classification'?'2d':name==='3D auto-refine'?'refine3d':'3d'));}
    if(url.pathname==='/api/extraction-inversion')return json(res,200,demo||tomo?{}:await extractionInversion(project,adapter,await adapter.call(['state']),url.searchParams.get('input'),layout.find(l=>l.name==='Auto-picking')?.id));
    if(url.pathname==='/api/sequential-defaults')return json(res,200,demo?{}:await sequentialDefaults(project,readRoots,await adapter.call(['state']),layout,catalog,Number(url.searchParams.get('type')),{convertGains:!readonly}));
