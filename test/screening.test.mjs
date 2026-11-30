@@ -147,6 +147,9 @@ test('screening HTTP workflow is authenticated and returns gallery, JPEG and scr
   assert.equal(saved.copying,true);
   const duplicate=await fetch(base+'/api/screening-save',{method:'POST',headers:{...headers,'Content-Type':'application/json','X-Request-ID':randomUUID()},body:JSON.stringify({job:run.name,revision:manifest.revision,indices:[0]})});assert.equal(duplicate.status,400);
   for(let i=0;i<30;i++){if(await fs.stat(path.join(f.project,run.name,'RELION_JOB_EXIT_SUCCESS')).catch(()=>null))break;await new Promise(r=>setTimeout(r,100));}
+  let finished;
+  for(let i=0;i<60;i++){const state=await post('refresh',{});finished=state.jobs.find(j=>j.name===run.name)?.status;if(finished==='Succeeded')break;await new Promise(r=>setTimeout(r,100));}
+  assert.equal(finished,'Succeeded');
   const jobData=await (await fetch(base+'/api/job?name='+encodeURIComponent(run.name),{headers})).json();
   assert.equal('do_queue' in jobData.values,false);
   const continued=await post('continue',{type:SCREENING,values:jobData.values,existing:run.name});
