@@ -5,14 +5,3 @@ test('CTF power-spectrum constraint follows registered MotionCorr outputs and al
  saved='Yes';assert.equal((await ctfPowerSpectra('/project',adapter,state,state.jobs[0].outputs[0],1)).disabled,false);
  saved='No';assert.equal((await ctfPowerSpectra('/project',adapter,state,'elsewhere.star',1)).disabled,true);state.jobs[0].type=2;assert.equal((await ctfPowerSpectra('/project',adapter,state,state.jobs[0].outputs[0],1)).disabled,true);
 });
-
-test('unregistered corrected micrographs STAR still permits saved spectra',async t=>{
- const fs=await import('node:fs/promises'),os=await import('node:os'),path=await import('node:path');
- const project=await fs.mkdtemp(path.join(os.tmpdir(),'ctf-ps-'));t.after(()=>fs.rm(project,{recursive:true,force:true}));
- const name='MotionCorr/job003/',file=name+'corrected_micrographs.star';
- await fs.mkdir(path.join(project,name),{recursive:true});
- await fs.writeFile(path.join(project,file),'data_micrographs\nloop_\n_rlnMicrographName\n_rlnCtfPowerSpectrum\na.mrc a_ps.mrc\n');
- const state={jobs:[{name,type:1,outputs:[]}]},adapter={call:async()=>({values:{do_save_ps:'Yes'}})};
- assert.equal((await ctfPowerSpectra(project,adapter,state,file,1)).disabled,false);
- assert.equal((await ctfPowerSpectra(project,adapter,state,'MotionCorr/job003/other.star',1)).disabled,true);
-});

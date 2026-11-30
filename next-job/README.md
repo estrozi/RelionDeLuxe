@@ -44,7 +44,7 @@ or derived `context` properties. For example:
 ```
 
 Derived context fields are `refinementMask`, `importMovies`, `topazTraining` and
-`subset3D`, `hasCompletedCTFJob` and `nearNyquist` (the same 10% threshold used for the red refinement resolution marker). See the starter definitions for combinations. JSON never executes code.
+`subset3D` and `nearNyquist` (the same 10% threshold used for the red refinement resolution marker). See the starter definitions for combinations. JSON never executes code.
 
 ## Idealized pipelines
 
