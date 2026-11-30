@@ -6,9 +6,26 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
 import {spawnSync} from 'node:child_process';
-import {countScreeningImages,prepareScreening,saveScreening,copyScreenedFiles,selectedScreeningRows,validateScreening,ScreeningAdapter,screeningLayout,screeningSchema,SCREENING} from '../lib/screening.mjs';
+import {countScreeningImages,prepareScreening,saveScreening,copyScreenedFiles,selectedScreeningRows,validateScreening,ScreeningAdapter,screeningLayout,screeningSchema,screeningValues,SCREENING} from '../lib/screening.mjs';
 import {NativeAdapter} from '../lib/native.mjs';
 import {syncConvergenceScroll} from '../public/convergence.js';
+import {previewPower,screeningPowerSummary,screeningPowerClass} from '../public/screening-power.js';
+test('preview power uses mean squared JPEG luminance and population thresholds',()=>{
+ const blackAndWhite=new Uint8ClampedArray([0,0,0,255,255,255,255,255]);
+ assert(Math.abs(previewPower(blackAndWhite)-0.5)<1e-12);
+ const summary=screeningPowerSummary([0,0.5,1,NaN]);
+ assert.equal(summary.count,3);assert.equal(summary.average,0.5);
+ assert(Math.abs(summary.stddev-Math.sqrt(1/6))<1e-12);
+ assert.equal(screeningPowerClass(0,summary,1,1),'low');
+ assert.equal(screeningPowerClass(1,summary,1,1),'high');
+ assert.equal(screeningPowerClass(0.5,summary,1,1),null);
+ assert.equal(screeningPowerClass(NaN,summary,1,1),null);
+});
+test('older Screening jobs drop the inherited queue flag when restored',()=>{
+ const values={collection_path:'/collection',do_queue:'No'};
+ const saved={param1_value:Buffer.from(JSON.stringify({values})).toString('base64url')};
+ assert.deepEqual(screeningValues(saved),{collection_path:'/collection'});
+});
 test('2D plots scroll together in either direction',()=>{
  const plots=[0,1].map(()=>({scrollLeft:0,addEventListener(name,fn){this.scroll=fn;}}));
  syncConvergenceScroll({querySelectorAll:()=>plots});plots[0].scrollLeft=120;plots[0].scroll();assert.equal(plots[1].scrollLeft,120);plots[1].scrollLeft=40;plots[1].scroll();assert.equal(plots[0].scrollLeft,40);
@@ -130,6 +147,17 @@ test('screening HTTP workflow is authenticated and returns gallery, JPEG and scr
   assert.equal(saved.copying,true);
   const duplicate=await fetch(base+'/api/screening-save',{method:'POST',headers:{...headers,'Content-Type':'application/json','X-Request-ID':randomUUID()},body:JSON.stringify({job:run.name,revision:manifest.revision,indices:[0]})});assert.equal(duplicate.status,400);
   for(let i=0;i<30;i++){if(await fs.stat(path.join(f.project,run.name,'RELION_JOB_EXIT_SUCCESS')).catch(()=>null))break;await new Promise(r=>setTimeout(r,100));}
+  let finished;
+  for(let i=0;i<60;i++){const state=await post('refresh',{});finished=state.jobs.find(j=>j.name===run.name)?.status;if(finished==='Succeeded')break;await new Promise(r=>setTimeout(r,100));}
+  assert.equal(finished,'Succeeded');
+  const jobData=await (await fetch(base+'/api/job?name='+encodeURIComponent(run.name),{headers})).json();
+  assert.equal('do_queue' in jobData.values,false);
+  const continued=await post('continue',{type:SCREENING,values:jobData.values,existing:run.name});
+  assert.equal(continued.browserScreening,true);
+  let next;
+  for(let i=0;i<60;i++){next=await (await fetch(base+'/api/screening'+query,{headers})).json();if(next.revision&&next.revision!==manifest.revision)break;await new Promise(r=>setTimeout(r,100));}
+  assert.notEqual(next.revision,manifest.revision);
+  await post('screening-save',{job:run.name,revision:next.revision,indices:[0]});
  }finally{if(child&&child.exitCode===null){child.kill();await once(child,'exit');}await fs.rm(f.root,{recursive:true,force:true});}
 });
 
