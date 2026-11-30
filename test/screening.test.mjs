@@ -79,7 +79,7 @@ test('native External screening retains pipeline accounting and finishes after s
   assert.equal(result.browserScreening,true);
   const manifest=await wait(()=>fs.readFile(path.join(f.project,job,'screening.json'),'utf8').then(JSON.parse,()=>null));
   const state=await adapter.call(['state']);assert.equal(state.jobs.find(j=>j.name===job).type,SCREENING);
-  assert.deepEqual((await adapter.call(['job',job])).values,f.values);
+  assert.deepEqual((await adapter.call(['job',job])).values,validateScreening(f.values));
   await saveScreening(f.project,[f.source],job,manifest.revision,[0]);
   await wait(()=>fs.stat(path.join(f.project,job,'RELION_JOB_EXIT_SUCCESS')).catch(()=>null));
   const refreshed=await adapter.call(['refresh']);const finished=refreshed.jobs.find(j=>j.name===job);
