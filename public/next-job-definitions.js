@@ -22,6 +22,7 @@ export function nextContext(job,values,jobs=[]){
   topazTraining:!!job.topazTraining||(values.do_topaz==='Yes'&&values.do_topaz_train==='Yes'),
   subset3D:String(values.fn_model||'').includes('Class3D/'),
   nearNyquist:job.resolutionNyquist?.near===true,
+  hasCompletedCTFJob:jobs.some(j=>Number(j.type)===2&&j.status==='Succeeded'),
   hasCompleted3DJob:jobs.some(j=>[9,10,18].includes(Number(j.type))&&j.status==='Succeeded')
  }};
 }
