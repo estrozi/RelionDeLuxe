@@ -58,7 +58,7 @@ For a remote server, keep loopback binding and use an SSH tunnel, for example `s
 
 ## SBGrid and other installations
 
-With bash, activate your site environment, commonly `source /programs/sbgrid.shrc`; tcsh commonly uses `/programs/sbgrid.cshrc`. Startup also attempts SBGrid loading when appropriate. See [configuration](configuration.md) for executable overrides and the SBGrid tomography-denoising restriction.
+With bash, activate your site environment, commonly `source /programs/sbgrid.shrc`; tcsh commonly uses `/programs/sbgrid.cshrc`. You can allow an external collection with either `--read-root /absolute/path` or `--read-root=/absolute/path`; the first such root becomes the default Screening collection path. Startup also attempts SBGrid loading when appropriate. See [configuration](configuration.md) for executable overrides and the SBGrid tomography-denoising restriction.
 
 If npm or the default Node wrapper fails, select a working Node explicitly and use the direct launcher:
 
