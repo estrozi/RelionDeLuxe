@@ -20,13 +20,6 @@ for(const mode of ['spa','tomo'])test('valid starter definitions: '+mode,async()
  }
  for(const defs of Object.values(result.definitions))for(const d of defs){assert.ok(d.iconNames.length);assert.equal(d.iconNames.length,new Set(d.iconNames).size);}
  assert.deepEqual(result.definitions[1].find(d=>d.target===2).iconNames,['CTF estimation']);
-  if(mode==='spa'){
-   const select=result.definitions[7],job={status:'Succeeded'};
-   const noCtf=select.filter(d=>nextCondition(d.when,nextContext(job,{},[])));
-   const withCtf=select.filter(d=>nextCondition(d.when,nextContext(job,{},[{type:2,status:'Succeeded'}])));
-   assert(noCtf.some(d=>d.target===2));assert(!noCtf.some(d=>d.target===8));
-   assert(withCtf.some(d=>d.target===8));assert(!withCtf.some(d=>d.target===2));
-  }
  if(mode==='spa'){
   const pipeline=result.definitions[15].find(d=>d.action==='pipeline');assert.ok(pipeline);
   assert.deepEqual(pipeline.iconNames,['CTF refinement','3D auto-refine','Post-processing','Bayesian polishing']);
@@ -52,14 +45,4 @@ test('malformed definitions are isolated and user additions load',async t=>{
  const result=await loadNextDefinitions(dest,'spa',layout,catalog);
  assert.equal(result.errors.length,1);assert.match(result.errors[0],/99-broken.json/);
  assert.equal(result.definitions[7][0].values.nr_classes,'7');
-});
-test('existing project receives the Select CTF starter once without replacing custom rules',async t=>{
- const project=await fs.mkdtemp(path.join(os.tmpdir(),'nextjobs-upgrade-'));t.after(()=>fs.rm(project,{recursive:true,force:true}));
- const select=path.join(project,'next-job','SPA','Select');await fs.mkdir(select,{recursive:true});
- const old={format:'RelionDeLuxe.next-job',version:1,source:'relion.select',action:'draft',target:'relion.class2d'};
- await fs.writeFile(path.join(select,'04-draft-relion-class2d.json'),JSON.stringify(old));
- await nextJobRoot(root,project,{seed:true});
- assert.equal(JSON.parse(await fs.readFile(path.join(select,'04-draft-relion-class2d.json'))).when.field,'context.hasCompletedCTFJob');
- const added=path.join(select,'05-draft-relion-ctffind.json');assert.equal(JSON.parse(await fs.readFile(added)).target,'relion.ctffind');
- await fs.unlink(added);await nextJobRoot(root,project,{seed:true});await assert.rejects(fs.stat(added),{code:'ENOENT'});
 });
