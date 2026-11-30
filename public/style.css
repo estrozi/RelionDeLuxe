@@ -22,6 +22,9 @@
 :root[data-theme=jamaica]{color-scheme:light;--bg:#f3f0d5;--panel:#fffdf0;--soft:#e4edd7;--input:#fffef5;--text:#171d17;--muted:#405246;--line:#9eb192;--accent:#176637;--accent-soft:#d5e7b7;--green:#176637;--shadow:0 2px 7px #101c1424;--log:#f3f4e5;--danger:#aa342a}
 :root[data-theme=jamaica] .topbar{background:linear-gradient(135deg,#101510 0% 25%,#f6cc28 25% 31%,#157343 31% 69%,#f6cc28 69% 75%,#101510 75%);color:#fff; border-bottom:3px solid #e8c326}
 :root[data-theme=jamaica] .topbar .brand small,:root[data-theme=jamaica] .topbar .theme-label{color:#fff}
+:root[data-theme=jamaica] .execution-settings{background:#101510;border-color:#f6cc28;color:#fff}
+:root[data-theme=jamaica] .execution-settings input{accent-color:#f6cc28}
+:root[data-theme=jamaica] .theme-label select{color:#171d17}
 :root[data-theme=jamaica] .brand-mark{background:#f6cc28;color:#161b15}
 :root[data-theme=jamaica] .primary{background:#176637;color:#fff}
 :root[data-theme=guinea]{color-scheme:light;--bg:#fff4d9;--panel:#fffdf2;--soft:#eaf2db;--input:#fffefa;--text:#332a20;--muted:#5b5645;--line:#d5c78e;--accent:#a3212a;--accent-soft:#ffe5af;--green:#177844;--shadow:0 2px 7px #7c291e22;--log:#fcf6df;--danger:#a3212a}
