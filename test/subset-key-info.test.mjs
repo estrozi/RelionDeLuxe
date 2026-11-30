@@ -32,3 +32,12 @@ test('dominant particle count comes from output STAR despite different stdout wo
  await fs.writeFile(output,star(0));assert.equal((await enrich(state())).jobs[0].keyInfo,'0 particles');
  await fs.unlink(output);assert.equal((await enrich(state())).jobs[0].keyInfoDetail,'dominant');
 });
+
+test('Subset output rows determine selected item count for micrographs',async t=>{
+ const root=await fs.mkdtemp(path.join(os.tmpdir(),'subset-micrographs-'));t.after(()=>fs.rm(root,{recursive:true,force:true}));
+ const dir=path.join(root,'Select/job004');await fs.mkdir(dir,{recursive:true});
+ await fs.writeFile(path.join(dir,'job.star'),'data_joboptions_values\nloop_\n_rlnJobOptionVariable\n_rlnJobOptionValue\nfn_mic MotionCorr/job001/corrected_micrographs.star\n');
+ await fs.writeFile(path.join(dir,'micrographs.star'),'data_micrographs\nloop_\n_rlnMicrographName\na.mrc\nb.mrc\n');
+ const enrich=jobInfoEnricher(root,[{id:7,name:'Subset selection'}]);
+ assert.equal((await enrich({jobs:[{name:'Select/job004/',type:7,status:'Succeeded',outputs:['Select/job004/micrographs.star']}]})).jobs[0].keyInfo,'2 selected items');
+});
