@@ -39,3 +39,6 @@ html[data-theme=brazil]{color:#164b2c;background:#fff7c2;--panel:#e7efb0}html[da
 .probe-minimize{flex-shrink:0;padding:1px 6px;min-width:24px;font-size:16px;line-height:1.2}
 .sphere-probe.minimized{width:200px!important;height:auto!important;min-height:0;resize:none;overflow:hidden}
 .sphere-probe.minimized>:not(.probe-title),.sphere-probe.minimized .probe-update{display:none}
+
+html[data-theme=jamaica]{background:#f3f0d5;color:#171d17;--panel:#e4edd7;--border:#9eb192}
+html[data-theme=guinea]{background:#fff4d9;color:#332a20;--panel:#eaf2db;--border:#d5c78e}

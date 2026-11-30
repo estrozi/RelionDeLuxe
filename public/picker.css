@@ -40,3 +40,6 @@ aside{display:flex;flex-direction:column;min-height:0;overflow:hidden;padding:8p
 #quality-status{font-size:10px;margin:4px 0}
 
 .controls label[hidden]{display:none}
+
+html[data-theme=jamaica]{background:#f3f0d5;color:#171d17;--panel:#fffdf0;--line:#9eb192;--accent:#176637}
+html[data-theme=guinea]{background:#fff4d9;color:#332a20;--panel:#fffdf2;--line:#d5c78e;--accent:#a3212a}
