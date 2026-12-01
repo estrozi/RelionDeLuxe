@@ -32,9 +32,9 @@ for(const mode of ['spa','tomo'])test('valid starter definitions: '+mode,async()
    assert(withBoth.some(d=>d.target===8));
    assert(noCtf.some(d=>d.target===3));assert(noCtf.some(d=>d.target===4));
    const manualDone=select.filter(d=>nextCondition(d.when,nextContext(job,{},[{type:3,status:'Succeeded'}])));
-   assert(manualDone.some(d=>d.target===3));assert(manualDone.some(d=>d.target===4));
+   assert(!manualDone.some(d=>d.target===3));assert(manualDone.some(d=>d.target===4));
    const autoDone=select.filter(d=>nextCondition(d.when,nextContext(job,{},[{type:4,status:'Succeeded'}])));
-   assert(autoDone.some(d=>d.target===3));assert(!autoDone.some(d=>d.target===4));
+   assert(!autoDone.some(d=>d.target===3));assert(!autoDone.some(d=>d.target===4));
    const bothDone=select.filter(d=>nextCondition(d.when,nextContext(job,{},[{type:3,status:'Succeeded'},{type:4,status:'Succeeded'}])));
    assert(!bothDone.some(d=>[3,4].includes(d.target)));
   }

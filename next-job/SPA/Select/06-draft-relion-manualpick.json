@@ -5,7 +5,7 @@
   "action": "draft",
   "target": "relion.manualpick",
   "when": {
-    "any": [
+    "all": [
       {
         "field": "context.hasCompletedManualPickingJob",
         "equals": false
