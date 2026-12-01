@@ -486,6 +486,15 @@ const server=http.createServer(async(req,res)=>{
     const r=await promise;return json(res,r.code,r.data);
    }
    if(req.method!=='GET')return json(res,405,{error:'Method not allowed'});
+   if(url.pathname==='/api/class-sources')return json(res,200,await classSourcesSnapshot(project,readRoots,url.searchParams.get('file'),Number(url.searchParams.get('class'))));
+   if(url.pathname==='/api/extraction-pixel'){
+    const file=await readablePath(project,readRoots,url.searchParams.get('input'));
+    if(!/\.star$/i.test(file)||(await fs.stat(file)).size>32*1024*1024)throw Error('Choose a micrograph STAR file smaller than 32 MiB.');
+    const blocks=parseStar(await fs.readFile(file,'utf8'));
+    const optic=blocks.find(b=>b.name==='optics')?.tables[0]?.rows?.[0];
+    const pixel=Number(optic?.rlnMicrographPixelSize||blocks.flatMap(b=>b.tables).flatMap(t=>t.rows)[0]?.rlnMicrographPixelSize);
+    return json(res,200,{pixel:Number.isFinite(pixel)&&pixel>0?pixel:null});
+   }
    if(['/api/picking','/api/picking-image','/api/picking-coordinates'].includes(url.pathname)){
     const job=url.searchParams.get('job'),context=await pickingContext(job,url.searchParams.get('readonly')==='1');if(url.pathname==='/api/picking')return json(res,200,context);
     const index=Number(url.searchParams.get('index')),mic=context.mics[index];if(!Number.isInteger(index)||!mic)throw Error('Invalid micrograph');

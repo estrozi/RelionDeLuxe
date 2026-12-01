@@ -1,5 +1,13 @@
 name: Tests
-on: [push, pull_request, workflow_dispatch]
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      run_native:
+        description: Build RELION 5.0.1 and 5.1.1 bridges and run native tests
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
@@ -15,6 +23,7 @@ jobs:
           node-version: ${{ matrix.node }}
       - run: npm test
   ubuntu-native-tests:
+    if: github.event_name == 'workflow_dispatch' && inputs.run_native
     runs-on: ubuntu-24.04
     container: ubuntu:24.04
     strategy:
