@@ -528,8 +528,7 @@ const server=http.createServer(async(req,res)=>{
    if(url.pathname==='/api/picking-counts'){const job=url.searchParams.get('job'),context=await pickingContext(job,url.searchParams.get('readonly')==='1');return json(res,200,{counts:await pickerCounts(project,readRoots,job,context)});}
    if(url.pathname==='/api/log-preview'){
     const snapshot=await pickerSnapshot(project,readRoots,{fn_in:url.searchParams.get('file'),angpix:'-1'});
-    const mic=snapshot.mics.filter(m=>Number.isFinite(m.defocusU)).sort((a,b)=>b.defocusU-a.defocusU)[0];
-    if(!mic)throw Error('No numeric rlnDefocusU values found in the input micrographs STAR.');
+    const mic=logPreviewMicrograph(snapshot,url.searchParams.get('seed'),url.searchParams.get('exclude'));
     const image=await pickerRawImage(project,readRoots,mic,2048,false);
     res.writeHead(200,{'Content-Type':'application/octet-stream','X-Input-Revision':snapshot.revision,'X-Image-Nx':String(image.nx),'X-Image-Ny':String(image.ny),'X-Pixel-Size':String(mic.pixel),'X-Defocus':mic.defocusU===null?'':String(mic.defocusU),'X-Micrograph':encodeURIComponent(mic.file)});res.end(image.output);return;
    }

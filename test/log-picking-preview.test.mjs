@@ -30,6 +30,8 @@ test('preview seed samples all micrographs and is stable between image and picki
  const chosen=logPreviewMicrograph(snapshot,'stable-draft');
  assert.equal(logPreviewMicrograph(snapshot,'stable-draft'),chosen);
  assert(snapshot.mics.includes(chosen));
+ for(let i=0;i<20;i++)assert.notEqual(logPreviewMicrograph(snapshot,'refresh-'+i,chosen.file).file,chosen.file);
+ assert.equal(logPreviewMicrograph({mics:[chosen]},'refresh',chosen.file),chosen,'single-image inputs reuse their only micrograph');
  const choices=new Set(Array.from({length:100},(_,i)=>logPreviewMicrograph(snapshot,'draft-'+i).file));
  assert.deepEqual(choices,new Set(snapshot.mics.map(m=>m.file)));
  assert.throws(()=>logPreviewMicrograph(snapshot,''),/identity/);
