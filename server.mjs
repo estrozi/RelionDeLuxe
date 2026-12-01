@@ -26,7 +26,7 @@ import {attachClassificationMaps} from './lib/classification-maps.mjs';
 import {previousParticleDiameter} from './lib/particle-diameter-default.mjs';
 import {helpProgram,executableOptions} from './lib/cli-options.mjs';
 import {extractionInversion} from './lib/extraction-inversion.mjs';
-import {logPickingPreview} from './lib/log-picking-preview.mjs';
+import {logPickingPreview,logPreviewMicrograph} from './lib/log-picking-preview.mjs';
 import {denoiseRestriction} from './lib/sbgrid-denoise.mjs';
 import {detectLocalResources} from './lib/local-resources.mjs';
 import {openLocalBrowser} from './lib/open-browser.mjs';
@@ -531,7 +531,7 @@ const server=http.createServer(async(req,res)=>{
     const mic=snapshot.mics.filter(m=>Number.isFinite(m.defocusU)).sort((a,b)=>b.defocusU-a.defocusU)[0];
     if(!mic)throw Error('No numeric rlnDefocusU values found in the input micrographs STAR.');
     const image=await pickerRawImage(project,readRoots,mic,2048,false);
-    res.writeHead(200,{'Content-Type':'application/octet-stream','X-Input-Revision':snapshot.revision,'X-Image-Nx':String(image.nx),'X-Image-Ny':String(image.ny),'X-Pixel-Size':String(mic.pixel),'X-Defocus':String(mic.defocusU),'X-Micrograph':encodeURIComponent(mic.file)});res.end(image.output);return;
+    res.writeHead(200,{'Content-Type':'application/octet-stream','X-Input-Revision':snapshot.revision,'X-Image-Nx':String(image.nx),'X-Image-Ny':String(image.ny),'X-Pixel-Size':String(mic.pixel),'X-Defocus':mic.defocusU===null?'':String(mic.defocusU),'X-Micrograph':encodeURIComponent(mic.file)});res.end(image.output);return;
    }
    if(url.pathname==='/api/excluder'){
     if(url.searchParams.get('edit')==='1'){
