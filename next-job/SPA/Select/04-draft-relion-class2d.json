@@ -5,7 +5,15 @@
   "action": "draft",
   "target": "relion.class2d",
   "when": {
-    "field": "context.hasCompletedCTFJob",
-    "equals": true
+    "all": [
+      {
+        "field": "context.hasCompletedCTFJob",
+        "equals": true
+      },
+      {
+        "field": "context.hasCompletedExtractJob",
+        "equals": true
+      }
+    ]
   }
 }
