@@ -38,6 +38,7 @@ import {startupExecutableCheck} from './lib/startup-executables.mjs';
 import {jobProgressEnricher} from './lib/job-progress.mjs';
 import {CryocareAdapter} from './lib/cryocare.mjs';
 import {listenWithPortPrompt} from './lib/listen.mjs';
+import {allowedRequestHost,sameRequestOrigin} from './lib/http-host.mjs';
 import {postprocessDependencies} from './lib/postprocess-dependencies.mjs';
 import {addClassParticleCounts} from './lib/class-particle-counts.mjs';
 import {workerParticleStatistics,configurePowerWorkers} from './lib/power-workers.mjs';
@@ -456,15 +457,12 @@ const server=http.createServer(async(req,res)=>{
  res.setHeader('Content-Security-Policy',"default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; worker-src 'self' blob:; frame-src 'self' blob:; frame-ancestors 'self'; base-uri 'none'; form-action 'none'");
  res.setHeader('Referrer-Policy','no-referrer');
  try{
-  const localAddress=req.socket.localAddress;
-  const allowedHosts=[`${localAddress}:${port}`];
-  if(localAddress==='127.0.0.1')allowedHosts.push(`localhost:${port}`);
-  if(!allowedHosts.includes(req.headers.host))return json(res,403,{error:'Invalid Host'});
+  if(!allowedRequestHost(req.headers.host,req.socket.localAddress,req.socket.remoteAddress,port))return json(res,403,{error:'Invalid Host'});
   const url=new URL(req.url,`http://127.0.0.1:${port}`);
   if(url.pathname.startsWith('/api/')){
    const supplied=Buffer.from(req.headers['x-relion-token']||'');const expected=Buffer.from(token);
    if(supplied.length!==expected.length||!timingSafeEqual(supplied,expected))return json(res,401,{error:'Open the token URL printed by the server.'});
-   if(req.headers.origin&&req.headers.origin!==`http://${req.headers.host}`)return json(res,403,{error:'Cross-origin requests rejected'});
+   if(!sameRequestOrigin(req.headers.origin,req.headers.host))return json(res,403,{error:'Cross-origin requests rejected'});
    if(req.method==='POST'){
     if(!(req.headers['content-type']||'').startsWith('application/json'))return json(res,415,{error:'Expected application/json'});
     const b=await body(req);const id=req.headers['x-request-id'];if(typeof id!=='string'||!/^[a-f0-9-]{36}$/.test(id))throw new Error('Missing request ID');
