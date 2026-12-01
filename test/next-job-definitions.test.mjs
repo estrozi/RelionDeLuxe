@@ -24,8 +24,12 @@ for(const mode of ['spa','tomo'])test('valid starter definitions: '+mode,async()
    const select=result.definitions[7],job={status:'Succeeded'};
    const noCtf=select.filter(d=>nextCondition(d.when,nextContext(job,{},[])));
    const withCtf=select.filter(d=>nextCondition(d.when,nextContext(job,{},[{type:2,status:'Succeeded'}])));
+   const withExtract=select.filter(d=>nextCondition(d.when,nextContext(job,{},[{type:5,status:'Succeeded'}])));
+   const withBoth=select.filter(d=>nextCondition(d.when,nextContext(job,{},[{type:2,status:'Succeeded'},{type:5,status:'Succeeded'}])));
    assert(noCtf.some(d=>d.target===2));assert(!noCtf.some(d=>d.target===8));
-   assert(withCtf.some(d=>d.target===8));assert(!withCtf.some(d=>d.target===2));
+   assert(!withCtf.some(d=>d.target===8));assert(!withCtf.some(d=>d.target===2));
+   assert(!withExtract.some(d=>d.target===8));
+   assert(withBoth.some(d=>d.target===8));
    assert(noCtf.some(d=>d.target===3));assert(noCtf.some(d=>d.target===4));
    const manualDone=select.filter(d=>nextCondition(d.when,nextContext(job,{},[{type:3,status:'Succeeded'}])));
    assert(!manualDone.some(d=>d.target===3));assert(manualDone.some(d=>d.target===4));
@@ -66,7 +70,7 @@ test('existing project receives the Select CTF starter once without replacing cu
  const old={format:'RelionDeLuxe.next-job',version:1,source:'relion.select',action:'draft',target:'relion.class2d'};
  await fs.writeFile(path.join(select,'04-draft-relion-class2d.json'),JSON.stringify(old));
  await nextJobRoot(root,project,{seed:true});
- assert.equal(JSON.parse(await fs.readFile(path.join(select,'04-draft-relion-class2d.json'))).when.field,'context.hasCompletedCTFJob');
+ assert.deepEqual(JSON.parse(await fs.readFile(path.join(select,'04-draft-relion-class2d.json'))).when.all.map(rule=>rule.field),['context.hasCompletedCTFJob','context.hasCompletedExtractJob']);
  const added=path.join(select,'05-draft-relion-ctffind.json');assert.equal(JSON.parse(await fs.readFile(added)).target,'relion.ctffind');
  await fs.unlink(added);await nextJobRoot(root,project,{seed:true});await assert.rejects(fs.stat(added),{code:'ENOENT'});
 });
@@ -79,4 +83,21 @@ test('existing projects gain picking starters once and preserve removals',async 
  assert.equal(JSON.parse(await fs.readFile(auto)).target,'relion.autopick');
  await fs.unlink(manual);await nextJobRoot(root,project,{seed:true});
  await assert.rejects(fs.stat(manual),{code:'ENOENT'});
+});
+test('existing project upgrades only the pristine CTF-only Class2D starter',async t=>{
+ const project=await fs.mkdtemp(path.join(os.tmpdir(),'nextjobs-extract-'));t.after(()=>fs.rm(project,{recursive:true,force:true}));
+ const select=path.join(project,'next-job','SPA','Select');await fs.mkdir(select,{recursive:true});
+ const file=path.join(select,'04-draft-relion-class2d.json');
+ const previous={format:'RelionDeLuxe.next-job',version:1,source:'relion.select',action:'draft',target:'relion.class2d',when:{field:'context.hasCompletedCTFJob',equals:true}};
+ await fs.writeFile(file,JSON.stringify(previous));
+ await nextJobRoot(root,project,{seed:true});
+ assert.equal(JSON.parse(await fs.readFile(file)).when.all.length,2);
+ await fs.writeFile(file,JSON.stringify(previous));
+ await nextJobRoot(root,project,{seed:true});
+ assert.deepEqual(JSON.parse(await fs.readFile(file)),previous,'later project edits are preserved');
+ const custom=await fs.mkdtemp(path.join(os.tmpdir(),'nextjobs-extract-custom-'));t.after(()=>fs.rm(custom,{recursive:true,force:true}));
+ const customDir=path.join(custom,'next-job','SPA','Select');await fs.mkdir(customDir,{recursive:true});
+ await fs.writeFile(path.join(customDir,'04-draft-relion-class2d.json'),JSON.stringify({...previous,label:'My 2D draft'}));
+ await nextJobRoot(root,custom,{seed:true});
+ assert.equal(JSON.parse(await fs.readFile(path.join(customDir,'04-draft-relion-class2d.json'))).label,'My 2D draft');
 });

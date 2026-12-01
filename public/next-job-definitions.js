@@ -23,6 +23,7 @@ export function nextContext(job,values,jobs=[]){
   subset3D:String(values.fn_model||'').includes('Class3D/'),
   nearNyquist:job.resolutionNyquist?.near===true,
   hasCompletedCTFJob:jobs.some(j=>Number(j.type)===2&&j.status==='Succeeded'),
+  hasCompletedExtractJob:jobs.some(j=>Number(j.type)===5&&j.status==='Succeeded'),
   hasCompletedManualPickingJob:jobs.some(j=>Number(j.type)===3&&j.status==='Succeeded'),
   hasCompletedAutoPickingJob:jobs.some(j=>Number(j.type)===4&&j.status==='Succeeded'),
   hasCompleted3DJob:jobs.some(j=>[9,10,18].includes(Number(j.type))&&j.status==='Succeeded')
