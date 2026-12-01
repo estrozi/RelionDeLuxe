@@ -35,7 +35,7 @@ export function mountLogPreview({container,file,token,getValues,min,max,el}){
  const signature=()=>pickingSignature(getValues());
  container.addEventListener('input',e=>{if(e.target.id?.startsWith('f-')&&cachedSignature!==signature()){hasResult=false;points=[];result.textContent='Settings changed; test again.';draw();}},options);
  test.addEventListener('click',async()=>{const before=signature();test.disabled=true;hasResult=false;points=[];draw();result.textContent=' Picking this micrograph…';try{
- const r=await fetch('/api/log-picking-preview',{method:'POST',headers:{'Content-Type':'application/json','X-Relion-Token':token,'X-Request-ID':requestId()},body:JSON.stringify({values:getValues(),micrograph,revision,seed}),signal:abort.signal});const data=await r.json();if(!r.ok)throw Error(data.error);
+ const r=await fetch('/api/log-picking-preview',{method:'POST',headers:{'Content-Type':'application/json','X-Relion-Token':token,'X-Request-ID':requestId()},body:JSON.stringify({values:getValues(),micrograph,revision}),signal:abort.signal});const data=await r.json();if(!r.ok)throw Error(data.error);
  if(before!==signature()){result.textContent='Settings changed; test again.';return;}points=data.points;pickDiameter=data.diameter;hasResult=true;cachedSignature=before;previewCache.clear();previewCache.set(before,{...data,revision,threshold:threshold.value});updatePickCount();draw();
  }catch(e){if(e.name!=='AbortError')result.textContent=' '+e.message;}finally{test.disabled=false;}},options);
  brightness.addEventListener('input',draw,options);contrast.addEventListener('input',draw,options);
