@@ -26,6 +26,13 @@ for(const mode of ['spa','tomo'])test('valid starter definitions: '+mode,async()
    const withCtf=select.filter(d=>nextCondition(d.when,nextContext(job,{},[{type:2,status:'Succeeded'}])));
    assert(noCtf.some(d=>d.target===2));assert(!noCtf.some(d=>d.target===8));
    assert(withCtf.some(d=>d.target===8));assert(!withCtf.some(d=>d.target===2));
+   assert(noCtf.some(d=>d.target===3));assert(noCtf.some(d=>d.target===4));
+   const manualDone=select.filter(d=>nextCondition(d.when,nextContext(job,{},[{type:3,status:'Succeeded'}])));
+   assert(!manualDone.some(d=>d.target===3));assert(manualDone.some(d=>d.target===4));
+   const autoDone=select.filter(d=>nextCondition(d.when,nextContext(job,{},[{type:4,status:'Succeeded'}])));
+   assert(autoDone.some(d=>d.target===3));assert(!autoDone.some(d=>d.target===4));
+   const bothDone=select.filter(d=>nextCondition(d.when,nextContext(job,{},[{type:3,status:'Succeeded'},{type:4,status:'Succeeded'}])));
+   assert(!bothDone.some(d=>[3,4].includes(d.target)));
   }
  if(mode==='spa'){
   const pipeline=result.definitions[15].find(d=>d.action==='pipeline');assert.ok(pipeline);
@@ -62,4 +69,14 @@ test('existing project receives the Select CTF starter once without replacing cu
  assert.equal(JSON.parse(await fs.readFile(path.join(select,'04-draft-relion-class2d.json'))).when.field,'context.hasCompletedCTFJob');
  const added=path.join(select,'05-draft-relion-ctffind.json');assert.equal(JSON.parse(await fs.readFile(added)).target,'relion.ctffind');
  await fs.unlink(added);await nextJobRoot(root,project,{seed:true});await assert.rejects(fs.stat(added),{code:'ENOENT'});
+});
+test('existing projects gain picking starters once and preserve removals',async t=>{
+ const project=await fs.mkdtemp(path.join(os.tmpdir(),'nextjobs-picking-'));t.after(()=>fs.rm(project,{recursive:true,force:true}));
+ const select=path.join(project,'next-job','SPA','Select');await fs.mkdir(select,{recursive:true});
+ await nextJobRoot(root,project,{seed:true});
+ const manual=path.join(select,'06-draft-relion-manualpick.json'),auto=path.join(select,'07-draft-relion-autopick.json');
+ assert.equal(JSON.parse(await fs.readFile(manual)).target,'relion.manualpick');
+ assert.equal(JSON.parse(await fs.readFile(auto)).target,'relion.autopick');
+ await fs.unlink(manual);await nextJobRoot(root,project,{seed:true});
+ await assert.rejects(fs.stat(manual),{code:'ENOENT'});
 });
