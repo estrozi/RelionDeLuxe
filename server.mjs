@@ -71,6 +71,7 @@ import {tomoEditorInput,readTomoEditor,saveTomoEditor,inVolumeSamples} from './l
 import {resolveTomogramSource} from './lib/tomogram-source.mjs';
 import {attachTomogramParticles} from './lib/tomogram-overlay.mjs';
 import {galleryManifest,galleryImage,classSourcesSnapshot,parseStar} from './lib/gallery.mjs';
+import {boxSizeFromOptics} from './public/offset-range.js';
 import {configurationFix} from './lib/configuration-fixes.mjs';
 import {IdealPipelines,validateTemplate} from './lib/ideal-pipeline.mjs';
 import {preflight} from './lib/preflight.mjs';
@@ -485,6 +486,22 @@ const server=http.createServer(async(req,res)=>{
    }
    if(req.method!=='GET')return json(res,405,{error:'Method not allowed'});
    if(url.pathname==='/api/class-sources')return json(res,200,await classSourcesSnapshot(project,readRoots,url.searchParams.get('file'),Number(url.searchParams.get('class'))));
+   if(url.pathname==='/api/offset-box'){
+    let input=url.searchParams.get('input')||'';
+    const continuation=url.searchParams.get('continuation')||'';
+    if(!input&&continuation){
+     const optimiser=await readablePath(project,readRoots,continuation);
+     if((await fs.stat(optimiser)).size>32*1024*1024)throw Error('Optimiser STAR exceeds the preview limit.');
+     const blocks=parseStar(await fs.readFile(optimiser,'utf8'));
+     input=blocks.find(b=>b.values.rlnExperimentalDataStarFile)?.values.rlnExperimentalDataStarFile||'';
+    }
+    if(!input)return json(res,200,{boxSize:null,reason:'Select a particle STAR file to preview the offset range.'});
+    const file=await readablePath(project,readRoots,input);
+    try{
+     const optics=await adapter.call(['particle-optics',file]);
+     return json(res,200,{boxSize:boxSizeFromOptics(optics.rows)});
+    }catch(e){return json(res,200,{boxSize:null,reason:'Box size unavailable: '+e.message});}
+   }
    if(url.pathname==='/api/extraction-pixel'){
     const file=await readablePath(project,readRoots,url.searchParams.get('input'));
     if(!/\.star$/i.test(file)||(await fs.stat(file)).size>32*1024*1024)throw Error('Choose a micrograph STAR file smaller than 32 MiB.');

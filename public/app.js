@@ -1,3 +1,4 @@
+import {offsetReachGeometry} from './offset-range.js';
 import {mountCtfPreview,ctfPreviewSession,ctfPreviewTabs} from './ctf-preview.js';
 import {alignmentCpuDefault} from './alignment-cpu-default.js';
 let disposeCtfPreview,ctfSession=ctfPreviewSession();
@@ -400,6 +401,32 @@ async function updateDominantInput(){
  try{if(file){const info=await api('dominant-input?file='+encodeURIComponent(file));if(file!==values.fn_model||currentLayout().id!==7)return;dominantIs3D=info.is3D;}}catch{}
  if(dominantIs3D){values.do_class_ranker='No';const ranker=$('#f-do_class_ranker');if(ranker)ranker.value='No';}syncDisabled();
 }
+const offsetBoxCache=new Map(),offsetBoxRequests=new Map();
+function offsetRangePreview(field){
+ const shell=el('div',undefined,'offset-range-preview'),svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+ svg.setAttribute('viewBox','0 0 112 112');svg.setAttribute('role','img');
+ const rect=(className,x,y,width,height)=>{const node=document.createElementNS('http://www.w3.org/2000/svg','rect');node.setAttribute('class',className);for(const [key,value]of Object.entries({x,y,width,height}))node.setAttribute(key,String(value));svg.append(node);return node;};
+ rect('offset-box-outline',12,12,88,88);const reach=rect('offset-reach-square',56,56,0,0);
+ const caption=el('small','','offset-range-caption');shell.append(svg,caption);
+ const key=JSON.stringify([values.fn_img||'',values.fn_cont||'']);
+ const paint=info=>{
+  const box=Number(info?.boxSize),radius=Number(field.value),geometry=offsetReachGeometry(box,radius);
+  if(!geometry){reach.setAttribute('width','0');reach.setAttribute('height','0');caption.textContent=info?.reason||'Select particle STAR to preview';svg.setAttribute('aria-label',caption.textContent);return;}
+  for(const [attribute,value]of Object.entries({x:geometry.x,y:geometry.y,width:geometry.side,height:geometry.side}))reach.setAttribute(attribute,String(value));
+  caption.textContent=box+' × '+box+' px · ±'+radius+' px'+(geometry.exceedsBox?' (beyond box)':'');
+  svg.setAttribute('aria-label','Particle box '+box+' by '+box+' pixels; translation search radius '+radius+' pixels');
+ };
+ const current=offsetBoxCache.get(key);
+ paint(current);
+ field.addEventListener('input',()=>paint(offsetBoxCache.get(key)));
+ const pending=offsetBoxRequests.get(key);
+ if(!current&&!pending){
+  const [input,continuation]=JSON.parse(key);
+  if(input||continuation)offsetBoxRequests.set(key,api('offset-box?'+new URLSearchParams({input,continuation})).then(info=>{offsetBoxCache.set(key,info);offsetBoxRequests.delete(key);paint(info);}).catch(e=>{offsetBoxRequests.delete(key);paint({reason:'Box size unavailable: '+e.message});}));
+ }
+ else if(pending)pending.then(()=>paint(offsetBoxCache.get(key)));
+ return shell;
+}
 const extractionPixels=new Map(),extractionPixelRequests=new Map();
 function extractionSizeHint(key){
  if(currentLayout().name!=='Particle extraction'||!values.star_mics||key==='bg_diameter'&&Number(values.bg_diameter)===-1)return '';
@@ -461,7 +488,7 @@ let control=field;if(ctfBox){const select=el('select');select.id='f-box-select';
   button.onclick=()=>{if(disabledField(key)||busy)return;try{field.value=halfValue(field.value);field.oninput();}catch(e){notify(e.message,true);}};
   wrap.append(field,button);control=wrap;
  }
- if(['Import','Import tilt series'].includes(currentLayout().name)&&key===importFrameFields().flag){const shell=el('span',undefined,'input-hint-shell frame-hint-shell'),hint=el('span','','input-match-hint frame-hint');hint.id='inline-frame-hint';hint.setAttribute('role','status');shell.append(field,hint);control=shell;}if(currentLayout().name==='Particle extraction'&&['extract_size','bg_diameter'].includes(key)){const shell=el('span',undefined,'binning-hint-shell'),note=el('small',extractionSizeHint(key),'motion-nyquist-hint');note.id='extraction-'+key+'-hint';note.hidden=!note.textContent;shell.append(field,note);control=shell;}if(binning){const hint=motionNyquistHint();if(hint){const shell=el('span',undefined,'binning-hint-shell'),note=el('small',hint,'motion-nyquist-hint');note.id='motion-nyquist-hint';shell.append(field,note);control=shell;}}row.append(label,control,help);$('#fields').append(row);if(key==='collection_path'&&currentLayout().name==='Screening')field.addEventListener('input',refreshScreeningCount);if(key==='qsubscript')submissionChoices(field);if(key==='other_args'){const jobType=type;attachCliCompletion(field,()=>api('cli-options?'+new URLSearchParams({type:jobType,variant:values.do_class_ranker==='Yes'?'ranker':values.fn_model?'display':values.do_resmap==='Yes'?'resmap':''})));}if(!selected&&[2,3].includes(f.type))watchPath(field,row,/_exe$/.test(key)||key==='fn_resmap');if((currentLayout().name==='Import'&&['fn_in_raw','fn_in_other'].includes(key))||(currentLayout().name==='Import tilt series'&&['movie_files','mdoc_files'].includes(key)))watchImportPattern(field,key);if(['Import','Import tilt series'].includes(currentLayout().name)&&key===importFrameFields().pattern){let checkedPattern=field.value;field.addEventListener('input',()=>{++frameRevision;detectedFrames.delete(field.value);detectedFrameHints.delete(field.value);syncDisabled();});field.addEventListener('change',()=>{if(field.value===checkedPattern)return;checkedPattern=field.value;detectedFrames.delete(field.value);detectedFrameHints.delete(field.value);frameRequests.delete(field.value);syncDisabled();showFrameHint();});}}
+ if(['Import','Import tilt series'].includes(currentLayout().name)&&key===importFrameFields().flag){const shell=el('span',undefined,'input-hint-shell frame-hint-shell'),hint=el('span','','input-match-hint frame-hint');hint.id='inline-frame-hint';hint.setAttribute('role','status');shell.append(field,hint);control=shell;}if(currentLayout().name==='Particle extraction'&&['extract_size','bg_diameter'].includes(key)){const shell=el('span',undefined,'binning-hint-shell'),note=el('small',extractionSizeHint(key),'motion-nyquist-hint');note.id='extraction-'+key+'-hint';note.hidden=!note.textContent;shell.append(field,note);control=shell;}if(binning){const hint=motionNyquistHint();if(hint){const shell=el('span',undefined,'binning-hint-shell'),note=el('small',hint,'motion-nyquist-hint');note.id='motion-nyquist-hint';shell.append(field,note);control=shell;}}if(['2D classification','3D classification','3D auto-refine'].includes(currentLayout().name)&&key==='offset_range'){row.classList.add('offset-range-field');row.append(label,offsetRangePreview(field),control,help);}else row.append(label,control,help);$('#fields').append(row);if(key==='collection_path'&&currentLayout().name==='Screening')field.addEventListener('input',refreshScreeningCount);if(key==='qsubscript')submissionChoices(field);if(key==='other_args'){const jobType=type;attachCliCompletion(field,()=>api('cli-options?'+new URLSearchParams({type:jobType,variant:values.do_class_ranker==='Yes'?'ranker':values.fn_model?'display':values.do_resmap==='Yes'?'resmap':''})));}if(!selected&&[2,3].includes(f.type))watchPath(field,row,/_exe$/.test(key)||key==='fn_resmap');if((currentLayout().name==='Import'&&['fn_in_raw','fn_in_other'].includes(key))||(currentLayout().name==='Import tilt series'&&['movie_files','mdoc_files'].includes(key)))watchImportPattern(field,key);if(['Import','Import tilt series'].includes(currentLayout().name)&&key===importFrameFields().pattern){let checkedPattern=field.value;field.addEventListener('input',()=>{++frameRevision;detectedFrames.delete(field.value);detectedFrameHints.delete(field.value);syncDisabled();});field.addEventListener('change',()=>{if(field.value===checkedPattern)return;checkedPattern=field.value;detectedFrames.delete(field.value);detectedFrameHints.delete(field.value);frameRequests.delete(field.value);syncDisabled();showFrameHint();});}}
  if(currentLayout().name==='CTF estimation'&&!selected&&tab==='Preview')$('#fields').classList.add('ctf-live-fields');
  showMaskNote();syncDisabled();setButtons();showFrameHint();if(currentLayout().name==='Screening'&&tab==='I/O')refreshScreeningCount();else {clearTimeout(screeningCountTimer);++screeningCountSerial;}
  if(currentLayout().name==='CTF estimation'&&!selected&&tab==='Preview')disposeCtfPreview=mountCtfPreview({container:$('#fields'),session:ctfSession,getValues:()=>({...values}),token,el,disabled:config.readonly||config.demo||!config.initialized});
