@@ -588,7 +588,7 @@ const server=http.createServer(async(req,res)=>{
        if(/(?:^|\/)particles\.star$/i.test(file))file=data.values.in_tomoset||data.values.in_tomograms;
       }
      }
-     const manifest=await classParticleCounts(await galleryManifest(project,readRoots,file,url.searchParams.has('class')?Number(url.searchParams.get('class')):null));
+     const manifest=await classParticleCounts(await galleryManifest(project,readRoots,file,url.searchParams.has('class')?Number(url.searchParams.get('class')):null,Number(url.searchParams.get('chunk')||0)));
      if(particles&&manifest.imageColumns.some(c=>c.startsWith('rlnTomoReconstructed')||c==='rlnTomoDenoisedTomogram')){
       try{await attachTomogramParticles(project,readRoots,manifest,particles);}catch(e){manifest.overlayWarning='Particle crosses unavailable: '+e.message;}
      }
