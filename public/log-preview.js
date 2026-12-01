@@ -2,7 +2,7 @@ import {requestId} from './request-id.js';
 const previewCache=new Map();
 const pickingSignature=v=>JSON.stringify(['fn_input_autopick','do_log','log_diam_min','log_diam_max','log_maxres','log_adjust_thr','log_upper_thr','log_invert','do_read_fom_maps','do_write_fom_maps','other_args','angpix'].map(k=>[k,v[k]??'']));
 export function mountLogPreview({container,file,token,getValues,min,max,el}){
- const box=el('div',undefined,'log-preview'),status=el('p','Loading most defocused micrograph…'),canvas=document.createElement('canvas'),zoom=document.createElement('input');
+ const box=el('div',undefined,'log-preview'),status=el('p','Loading a random micrograph…'),canvas=document.createElement('canvas'),zoom=document.createElement('input');
  canvas.width=canvas.height=256;canvas.style.cssText='width:256px;max-width:100%;height:auto;touch-action:none;cursor:grab';
  zoom.type='number';zoom.min='.05';zoom.max='8';zoom.step='.05';zoom.value='0.25';
  const label=el('label','Scale ');label.append(zoom);label.className='log-scale';label.title='Screen pixels per micrograph pixel';
@@ -16,7 +16,7 @@ export function mountLogPreview({container,file,token,getValues,min,max,el}){
  const minRow=min?.closest('.field'),maxRow=max?.closest('.field');
  if(minRow&&maxRow){const pair=el('div',undefined,'log-diameter-pair');minRow.before(pair);pair.append(minRow,maxRow);}
 
- const ctx=canvas.getContext('2d'),abort=new AbortController();let image,nx,ny,pixel,cx,cy,micrograph,revision,points=[],pickDiameter=0,hasResult=false,cachedSignature;
+ const ctx=canvas.getContext('2d'),abort=new AbortController(),seed=requestId();let image,nx,ny,pixel,cx,cy,micrograph,revision,points=[],pickDiameter=0,hasResult=false,cachedSignature;
  const test=el('button','Test picking'),result=el('span','');test.type='button';test.disabled=true;test.title='Run LoG locally on this entire micrograph, without creating a job';const actions=el('div',undefined,'log-preview-actions');result.setAttribute('role','status');actions.append(test,result,status);stage.append(actions);
  const visible=p=>threshold.value===''||!Number.isFinite(Number(threshold.value))||p.fom==null||p.fom>=Number(threshold.value);
  const updatePickCount=()=>{if(hasResult){const unknown=points.filter(p=>p.fom==null).length;result.textContent=` ${points.filter(visible).length} / ${points.length} picks shown · green circles show mean diameter`+(unknown?` · ${unknown} without FOM remain visible`:'');}};
@@ -35,7 +35,7 @@ export function mountLogPreview({container,file,token,getValues,min,max,el}){
  const signature=()=>pickingSignature(getValues());
  container.addEventListener('input',e=>{if(e.target.id?.startsWith('f-')&&cachedSignature!==signature()){hasResult=false;points=[];result.textContent='Settings changed; test again.';draw();}},options);
  test.addEventListener('click',async()=>{const before=signature();test.disabled=true;hasResult=false;points=[];draw();result.textContent=' Picking this micrograph…';try{
- const r=await fetch('/api/log-picking-preview',{method:'POST',headers:{'Content-Type':'application/json','X-Relion-Token':token,'X-Request-ID':requestId()},body:JSON.stringify({values:getValues(),micrograph,revision}),signal:abort.signal});const data=await r.json();if(!r.ok)throw Error(data.error);
+ const r=await fetch('/api/log-picking-preview',{method:'POST',headers:{'Content-Type':'application/json','X-Relion-Token':token,'X-Request-ID':requestId()},body:JSON.stringify({values:getValues(),micrograph,revision,seed}),signal:abort.signal});const data=await r.json();if(!r.ok)throw Error(data.error);
  if(before!==signature()){result.textContent='Settings changed; test again.';return;}points=data.points;pickDiameter=data.diameter;hasResult=true;cachedSignature=before;previewCache.clear();previewCache.set(before,{...data,revision,threshold:threshold.value});updatePickCount();draw();
  }catch(e){if(e.name!=='AbortError')result.textContent=' '+e.message;}finally{test.disabled=false;}},options);
  brightness.addEventListener('input',draw,options);contrast.addEventListener('input',draw,options);
@@ -56,7 +56,7 @@ export function mountLogPreview({container,file,token,getValues,min,max,el}){
  canvas.onpointerup=e=>{drag=null;if(canvas.hasPointerCapture(e.pointerId))canvas.releasePointerCapture(e.pointerId);};canvas.onpointercancel=canvas.onlostpointercapture=()=>{drag=null;};
  (async()=>{try{
   if(!file)throw Error('Choose an input micrographs STAR file in I/O.');
-  const r=await fetch('/api/log-preview?'+new URLSearchParams({file}),{headers:{'X-Relion-Token':token},signal:abort.signal});
+  const r=await fetch('/api/log-preview?'+new URLSearchParams({file,seed}),{headers:{'X-Relion-Token':token},signal:abort.signal});
   if(!r.ok)throw Error((await r.json()).error);
   const data=await r.arrayBuffer(),view=new DataView(data),w=view.getUint32(0,true),h=view.getUint32(4,true),pixels=new Float32Array(data,8);
   nx=Number(r.headers.get('X-Image-Nx'));ny=Number(r.headers.get('X-Image-Ny'));pixel=Number(r.headers.get('X-Pixel-Size'));cx=nx/2;cy=ny/2;
@@ -65,7 +65,7 @@ export function mountLogPreview({container,file,token,getValues,min,max,el}){
   image=document.createElement('canvas');image.width=w;image.height=h;const context=image.getContext('2d'),rgba=context.createImageData(w,h);
   for(let i=0;i<pixels.length;i++){const v=Math.max(0,Math.min(255,127.5+(pixels[i]-mean)*255/(6*sd)));rgba.data.set([v,v,v,255],i*4);}context.putImageData(rgba,0,0);
   revision=r.headers.get('X-Input-Revision');micrograph=decodeURIComponent(r.headers.get('X-Micrograph'));test.disabled=false;const cached=previewCache.get(signature());if(cached&&cached.micrograph===micrograph&&cached.revision===revision){points=cached.points;pickDiameter=cached.diameter;threshold.value=cached.threshold||'';cachedSignature=signature();hasResult=true;updatePickCount();}
-  status.textContent=micrograph+' · defocus U: '+r.headers.get('X-Defocus')+' Å · '+pixel+' Å/pixel · Drag to pan; yellow circles show min/max diameter. Preview is downsampled.';
+  const defocus=r.headers.get('X-Defocus');status.textContent=micrograph+(defocus?' · defocus U: '+defocus+' Å':'')+' · '+pixel+' Å/pixel · Drag to pan; yellow circles show min/max diameter. Preview is downsampled.';
   draw();
  }catch(e){if(e.name!=='AbortError')status.textContent=e.message;}})();
  return ()=>{abort.abort();diameterSliders.forEach(s=>s.remove());};
