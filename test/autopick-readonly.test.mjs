@@ -4,7 +4,7 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import vm from 'node:vm';
-import {autopickReadOnlySnapshot,pickerCoordinates,pickerCounts,pickerImage,coordinateText} from '../lib/browser-picker.mjs';
+import {autopickReadOnlySnapshot,autopickManualSettings,autopickPickerDiameter,pickerCoordinates,pickerCounts,pickerImage,coordinateText} from '../lib/browser-picker.mjs';
 
 test('native Auto-picking inspection reads mapped coordinates and images without browser session files or writes',async()=>{
  const root=await fs.mkdtemp(path.join(os.tmpdir(),'autopick-inspect-')),job='AutoPick/job003/';
@@ -49,4 +49,18 @@ test('read-only picker draws saved circles and cannot edit, save, finish, clean 
  await controls.save();await controls.switchMic(1);await assert.rejects(controls.request('picking-save',{}),/read-only/);
  assert(calls.every(c=>c.options.method==='GET'));assert(calls.every(c=>new URL(c.url,'http://localhost').searchParams.get('readonly')==='1'));
  assert.match(element('#picking-help').textContent,/Read-only/);
+});
+
+test('Auto-picking diameter follows LoG or Topaz settings and manual display overrides',async()=>{
+ assert.equal(autopickPickerDiameter({do_log:'Yes',log_diam_min:'120',log_diam_max:'220'}),'170');
+ assert.equal(autopickPickerDiameter({do_log:'Yes',log_diam_min:'120',log_diam_max:'-1'}),'120');
+ assert.equal(autopickPickerDiameter({do_topaz:'Yes',topaz_particle_diameter:'185'}),'185');
+ assert.equal(autopickPickerDiameter({do_refs:'Yes'}),'100');
+ const root=await fs.mkdtemp(path.join(os.tmpdir(),'picker-diameter-'));
+ try{
+  const values={do_log:'Yes',log_diam_min:'120',log_diam_max:'220',fn_input_autopick:'mics.star'};
+  assert.equal((await autopickManualSettings(root,[],values,{diameter:'100'})).diameter,'170');
+  await fs.writeFile(path.join(root,'.gui_manualpickjob.star'),'data_manual\nloop_\n_rlnJobOptionVariable\n_rlnJobOptionValue\ndiameter 210\n');
+  assert.equal((await autopickManualSettings(root,[],values,{diameter:'100'})).diameter,'210');
+ }finally{await fs.rm(root,{recursive:true,force:true});}
 });
