@@ -712,3 +712,36 @@ body>.topbar{position:sticky;top:0;z-index:30}
 .offset-reach-square{fill:var(--accent-soft);fill-opacity:.75;stroke:var(--accent);stroke-width:2}
 .offset-range-caption{color:var(--muted);font-size:10px;text-align:center;line-height:1.35;max-width:130px}
 @media(max-width:900px){#parameters #fields>.field.offset-range-field,.embedded-workspace #parameters #fields>.field.offset-range-field{grid-template-columns:minmax(0,1fr) 22px}#parameters #fields>.field.offset-range-field>label{grid-column:1/-1}#parameters #fields>.field.offset-range-field>.offset-range-preview{grid-column:1;justify-self:start}#parameters #fields>.field.offset-range-field>.help{grid-column:2;grid-row:3}#parameters #fields>.field.offset-range-field>input{grid-column:1}}
+
+/* Progressive workspace regions: feed, header, pipeline, then job types. */
+.compact-navigation,.compact-backdrop{display:none}
+@media(max-width:1399px){
+ html:not(.embedded-workspace) body{min-width:0}
+ html:not(.embedded-workspace) body>.topbar,html:not(.embedded-workspace) body>.projectbar,html:not(.embedded-workspace) body>main,html:not(.embedded-workspace) body>.banner{margin-left:0}
+ html:not(.embedded-workspace) .full-height-sidebar{transform:translateX(-105%);width:300px;max-width:85vw;transition:transform .18s}
+ .compact-navigation{display:flex;position:fixed;left:8px;bottom:8px;gap:6px;z-index:42;padding:5px;background:var(--panel);border:1px solid var(--line);border-radius:8px;box-shadow:0 3px 15px #0003}
+ .compact-navigation button{min-height:44px}
+ .compact-navigation [data-panel=header],.compact-navigation [data-panel=pipeline]{display:none}
+ body[data-open-panel=types] .full-height-sidebar{transform:none;z-index:41}
+ body[data-open-panel]>.compact-backdrop{display:block;position:fixed;inset:0;background:#0006;border:0;border-radius:0;z-index:40}
+ body>main{padding-bottom:68px}
+}
+@media(max-width:999px){
+ html:not(.embedded-workspace) body>.topbar,html:not(.embedded-workspace) body>.projectbar,html:not(.embedded-workspace) body>main,html:not(.embedded-workspace) body>.banner{margin-right:0}
+ html:not(.embedded-workspace) .tabbed-pipelines{transform:translateX(105%);width:min(420px,90vw);transition:transform .18s}
+ .compact-navigation [data-panel=pipeline]{display:block}
+ body[data-open-panel=pipeline] .tabbed-pipelines{transform:none;z-index:41}
+ .topbar{height:auto;min-height:78px;flex-wrap:wrap;gap:10px;padding:12px}
+ .projectbar{height:auto;min-height:42px;flex-wrap:wrap;padding:8px}
+ #project{overflow-wrap:anywhere;min-width:0}
+}
+@media(max-width:639px){
+ html:not(.embedded-workspace) body>.topbar,html:not(.embedded-workspace) body>.projectbar{display:none}
+ .compact-navigation [data-panel=header]{display:block}
+ body[data-open-panel=header]>.topbar{display:flex!important;position:fixed;left:0;right:0;top:0;z-index:41;margin:0}
+ body[data-open-panel=header]>.projectbar{display:flex!important;position:fixed;left:0;right:0;top:140px;z-index:41;margin:0;background:var(--panel);max-height:45dvh;overflow:auto}
+ body>main.shell{min-height:100dvh}
+ .workspace-feed{max-width:100%;padding:0!important}
+ .workspace-entry{min-width:0;max-width:100%}
+}
+@media(prefers-reduced-motion:reduce){.full-height-sidebar,.tabbed-pipelines{transition:none!important}}
