@@ -69,7 +69,7 @@ import {openVoxelSampler,optimizeSupport,sphereProbe} from './lib/tomo-optimize.
 import {tomoEditorInput,readTomoEditor,saveTomoEditor,inVolumeSamples} from './lib/tomo-editor.mjs';
 import {resolveTomogramSource} from './lib/tomogram-source.mjs';
 import {attachTomogramParticles} from './lib/tomogram-overlay.mjs';
-import {galleryManifest,galleryImage} from './lib/gallery.mjs';
+import {galleryManifest,galleryImage,classSourcesSnapshot,parseStar} from './lib/gallery.mjs';
 import {configurationFix} from './lib/configuration-fixes.mjs';
 import {IdealPipelines,validateTemplate} from './lib/ideal-pipeline.mjs';
 import {preflight} from './lib/preflight.mjs';

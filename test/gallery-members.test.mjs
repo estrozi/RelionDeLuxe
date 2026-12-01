@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import {galleryManifest} from '../lib/gallery.mjs';
+import {galleryManifest,classSourcesSnapshot} from '../lib/gallery.mjs';
 test('class members follow optimiser data, filter class and retain optics and orientation',async()=>{
  const root=await fs.mkdtemp(path.join(os.tmpdir(),'members-'));
  try{
@@ -17,5 +17,18 @@ test('class members follow optimiser data, filter class and retain optics and or
   assert.equal((await galleryManifest(root,[],'run_optimiser.star',3)).rows.length,0);
   await assert.rejects(galleryManifest(root,[],'run_optimiser.star',0),/Invalid class/);
   assert.equal((await galleryManifest(root,[],'model.star')).memberSource,null);
+ }finally{await fs.rm(root,{recursive:true,force:true});}
+});
+
+test('class sources group particle coordinates by micrograph',async()=>{
+ const root=await fs.mkdtemp(path.join(os.tmpdir(),'sources-'));
+ try{
+  await fs.writeFile(path.join(root,'run_optimiser.star'),'data_optimiser_general\n_rlnModelStarFile model.star\n_rlnExperimentalDataStarFile data.star\n');
+  await fs.writeFile(path.join(root,'model.star'),'data_model_classes\nloop_\n_rlnReferenceImage\n1@classes.mrcs\n');
+  await fs.writeFile(path.join(root,'data.star'),'data_optics\nloop_\n_rlnOpticsGroup\n_rlnMicrographPixelSize\n1 1.4\ndata_particles\nloop_\n_rlnImageName\n_rlnClassNumber\n_rlnOpticsGroup\n_rlnMicrographName\n_rlnCoordinateX\n_rlnCoordinateY\n1@particles.mrcs 1 1 m1.mrc 12 23\n2@particles.mrcs 1 1 m1.mrc 34 45\n3@particles.mrcs 2 1 m2.mrc 56 67\n');
+  const snapshot=await classSourcesSnapshot(root,[],'run_optimiser.star',1);
+  assert.equal(snapshot.writable,false);
+  assert.deepEqual(snapshot.mics.map(m=>[m.file,m.pixel,m.points]),[['m1.mrc',1.4,[{x:12,y:23},{x:34,y:45}]]]);
+  await assert.rejects(classSourcesSnapshot(root,[],'run_optimiser.star',0),/Invalid class/);
  }finally{await fs.rm(root,{recursive:true,force:true});}
 });
