@@ -70,7 +70,7 @@ test('existing project receives the Select CTF starter once without replacing cu
  const old={format:'RelionDeLuxe.next-job',version:1,source:'relion.select',action:'draft',target:'relion.class2d'};
  await fs.writeFile(path.join(select,'04-draft-relion-class2d.json'),JSON.stringify(old));
  await nextJobRoot(root,project,{seed:true});
- assert.equal(JSON.parse(await fs.readFile(path.join(select,'04-draft-relion-class2d.json'))).when.field,'context.hasCompletedCTFJob');
+ assert.deepEqual(JSON.parse(await fs.readFile(path.join(select,'04-draft-relion-class2d.json'))).when.all.map(rule=>rule.field),['context.hasCompletedCTFJob','context.hasCompletedExtractJob']);
  const added=path.join(select,'05-draft-relion-ctffind.json');assert.equal(JSON.parse(await fs.readFile(added)).target,'relion.ctffind');
  await fs.unlink(added);await nextJobRoot(root,project,{seed:true});await assert.rejects(fs.stat(added),{code:'ENOENT'});
 });
