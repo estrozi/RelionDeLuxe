@@ -73,3 +73,17 @@ test('Screening count is available while copying even without native job setting
  const job=(await enrich({jobs:[{name:'External/job006/',type:1002,status:'Running'}]})).jobs[0];
  assert.equal(job.keyInfo,'2 selected');assert.equal(job.keyInfoDetail,'movies/micrographs');
 });
+
+test('Screening summary recovers the last selection after a continuation archives it',async t=>{
+ const {jobInfoEnricher}=await import('../lib/job-key-info.mjs');
+ const root=await fs.mkdtemp(path.join((await import('node:os')).tmpdir(),'screening-history-info-'));t.after(()=>fs.rm(root,{recursive:true,force:true}));
+ const dir=path.join(root,'External/job001'),history=path.join(dir,'screening-history','run-previous');
+ await fs.mkdir(history,{recursive:true});
+ await fs.writeFile(path.join(history,'screening-copy.json'),JSON.stringify({count:4}));
+ await fs.writeFile(path.join(history,'selected.json'),JSON.stringify({indices:[0,1,2,3]}));
+ await fs.writeFile(path.join(dir,'screening.json'),JSON.stringify({continuation:true}));
+ const enrich=jobInfoEnricher(root,[{id:1002,name:'Screening'}]),state=()=>({jobs:[{name:'External/job001/',type:1002,status:'Failed'}]});
+ assert.equal((await enrich(state())).jobs[0].keyInfo,'4 selected');
+ await fs.writeFile(path.join(dir,'selected.json'),JSON.stringify({indices:[0,2]}));
+ assert.equal((await enrich(state())).jobs[0].keyInfo,'2 selected');
+});
