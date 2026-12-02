@@ -22,14 +22,16 @@ test('streams significant-samples z-scores and tracks completed iterations',asyn
   result=await significantSamples(root,[],'Class3D/job001/');assert.equal(result.iterations.length,2);assert.match(result.warnings[0],/it003.*No significant-samples/);
  }finally{await fs.rm(root,{recursive:true,force:true});}
 });
-test('inspector warning appears above 150, turns red above 200, and clears for another job',async()=>{
+test('inspector warning follows latest iteration from green through yellow and red',async()=>{
  const source=await fs.readFile(new URL('../public/app.js',import.meta.url),'utf8');
  const code=source.slice(source.indexOf('let significantSnapshot='),source.indexOf('async function loadLog('));
  const classes=new Set(),tab={hidden:true,classList:{toggle(name,on){if(on)classes.add(name);else classes.delete(name);}}};
  const context={selected:'Class3D/job001/',logKind:'stdout',$:()=>tab};vm.createContext(context);vm.runInContext(code,context);
- const check=z=>{vm.runInContext(`significantJob='Class3D/job001/';significantSnapshot={peak:{zScore:${z}}};showSignificantSamples()`,context);};
- check(150);assert.equal(tab.hidden,true);check(151);assert.equal(tab.hidden,false);assert.equal(classes.has('critical'),false);
- check(201);assert.equal(classes.has('critical'),true);
+ const check=z=>{vm.runInContext(`significantJob='Class3D/job001/';significantSnapshot={iterations:[{iteration:1,zScore:220},{iteration:2,zScore:${z}}],peak:{iteration:1,zScore:220}};showSignificantSamples()`,context);};
+ check(201);assert.equal(tab.hidden,false);assert.equal(classes.has('critical'),true);
+ check(199);assert.equal(tab.hidden,false);assert.equal(classes.has('critical'),false);assert.equal(classes.has('healthy'),false);
+ check(150);assert.equal(classes.has('healthy'),false);
+ check(149);assert.equal(tab.hidden,false);assert.equal(classes.has('healthy'),true);
  vm.runInContext("logKind='significant-samples';selected='Class3D/job002/';showSignificantSamples()",context);
  assert.equal(tab.hidden,true);assert.equal(vm.runInContext('logKind',context),'stdout');
 });

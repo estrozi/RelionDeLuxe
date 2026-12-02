@@ -65,6 +65,17 @@ test('mask preview reads mask.mrc with shared axis and slice controls',async t=>
  assert.equal((await maskThumbnail(root,[],job,'X',0)).slice,0);
  await assert.rejects(maskThumbnail(root,[],job,'W'),/Invalid slice axis/);
 });
+test('Post-processing preview reads postprocess.mrc with shared XYZ and slice controls',async t=>{
+ const {postprocessThumbnail}=await import('../lib/refinement-thumbnail.mjs');
+ const root=await fs.mkdtemp(path.join(os.tmpdir(),'postprocess-thumb-')),job='PostProcess/job004/';t.after(()=>fs.rm(root,{recursive:true,force:true}));
+ await fs.mkdir(path.join(root,job),{recursive:true});assert.equal((await postprocessThumbnail(root,[],job)).file,null);
+ const map=Buffer.alloc(1024+48);map.writeInt32LE(2,0);map.writeInt32LE(2,4);map.writeInt32LE(3,8);map.writeInt32LE(2,12);
+ for(let i=0;i<12;i++)map.writeFloatLE(i,1024+i*4);
+ await fs.writeFile(path.join(root,job,'postprocess.mrc'),map);
+ const z=await postprocessThumbnail(root,[],job,'Z',1);assert.equal(z.file,job+'postprocess.mrc');assert.deepEqual(z.pixels,[8,9,10,11]);
+ assert.deepEqual((await postprocessThumbnail(root,[],job,'X',0)).pixels,[0,2,4,6,8,10]);
+ await assert.rejects(postprocessThumbnail(root,[],job,'W'),/Invalid slice axis/);
+});
 
 test('STA reconstruction preview prefers merged map and shares XYZ/slice controls',async t=>{
  const {reconstructionThumbnail}=await import('../lib/refinement-thumbnail.mjs');
