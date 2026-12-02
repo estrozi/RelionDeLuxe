@@ -479,7 +479,7 @@ function renderEditor(){if(currentLayout().name==='Align tilt-series')selectAlig
   let previous=values.fn_cont||'';
   field.addEventListener('change',()=>{
    if(disabledField(key))return;
-   const changed=increaseContinuationIterations(currentLayout(),values,previous);previous=values.fn_cont||'';
+   const changed=increaseContinuationIterations(currentLayout(),values,previous,current()?.status);previous=values.fn_cont||'';
    if(changed){const iterations=$('#f-'+changed);if(iterations)iterations.value=values[changed];drafts.set(type,{...values});workspaceChanged();}
   });
  }
