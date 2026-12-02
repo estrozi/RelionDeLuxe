@@ -18,10 +18,14 @@ export function addAngularDistribution(stage,NGL,cylinders){
 
 // Equirectangular view of the same directions and RGB values used by the 3D cylinders.
 // A cylinder points from its start to its end; its length is not an angle.
-export function angularProjection(cylinders,columns=360,rows=180){
+export function angularProjection(cylinders,columns=360,rows=180,pole='Z'){
+ const axes={X:[1,2,0],Y:[2,0,1],Z:[0,1,2]};
+ if(!Object.hasOwn(axes,pole))throw Error('Unknown projection pole');
+ const [horizontal,vertical,polar]=axes[pole];
  const sums=new Float64Array(columns*rows*3),counts=new Uint32Array(columns*rows);
  for(const {start,end,color} of cylinders){
-  const [x,y,z]=end.map((v,i)=>v-start[i]),length=Math.hypot(x,y,z);
+  const direction=end.map((v,i)=>v-start[i]);
+  const [x,y,z]=[direction[horizontal],direction[vertical],direction[polar]],length=Math.hypot(x,y,z);
   if(!(length>0))continue;
   const azimuth=Math.atan2(y,x),elevation=Math.atan2(z,Math.hypot(x,y));
   const col=Math.min(columns-1,Math.floor((azimuth+Math.PI)/(2*Math.PI)*columns));
