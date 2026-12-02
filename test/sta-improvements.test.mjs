@@ -66,12 +66,21 @@ test('STA CTF MPI and cryoCARE defaults reach drafts and portable templates',asy
 test('frame hints apply only finite mdoc doses and preserve explicit edits',async()=>{
  const vm=await import('node:vm'),source=await fs.readFile(new URL('../public/app.js',import.meta.url),'utf8');
  const chunk=source.slice(source.indexOf('let frameRevision=0;'),source.indexOf('const importCounts='));
- for(const [metadata,initial,edited,expected] of [[null,'',false,''],[{},'',false,''],[{dose:null},'',false,''],[{error:'unreadable'},'',false,''],[{dose:NaN},'',false,''],[{dose:2.5},'',false,'2.5'],[{dose:0},'',false,'0'],[{dose:2.5},'7',false,'7'],[{dose:2.5},'',true,'']]){
+ for(const [metadata,initial,edited,expected] of [[null,'',false,''],[{},'',false,''],[{dose:null},'',false,''],[{error:'unreadable'},'',false,''],[{dose:NaN},'',false,''],[{dose:2.5},'',false,'2.5'],[{dose:0},'',false,''],[{dose:2.5},'7',false,'7'],[{dose:2.5},'',true,'']]){
   const values={movie_files:'input/*.mrc',dose_rate:initial,...(metadata?{mdoc_files:'input/*.mdoc'}:{})},input={isConnected:true,oninput(){}},dose={value:initial};
   const context={values,type:50,selected:null,currentLayout:()=>({name:'Import tilt series'}),disabledField:()=>false,$:s=>s==='#f-images_are_motion_corrected'?input:s==='#f-dose_rate'?dose:null,api:async route=>route.startsWith('mdoc-info')?metadata:{frames:1},syncDisabled(){},URLSearchParams,schema:()=>({options:[{key:'dose_rate',default:''}]}),drafts:new Map(),editedInputDefaults:new Map(edited?[[50,new Set(['dose_rate'])]]:[])};
   vm.createContext(context);vm.runInContext(chunk,context);await vm.runInContext('showFrameHint()',context);
   assert.equal(values.dose_rate,expected);assert.equal(dose.value,expected);
  }
+});
+test('new STA Import draft requires dose entry even when RELION supplies a numeric default',async()=>{
+ const vm=await import('node:vm'),source=await fs.readFile(new URL('../public/app.js',import.meta.url),'utf8');
+ const chunk=source.slice(source.indexOf('function newDefaults('),source.indexOf('function applyWorkstation('));
+ const layout=JSON.parse(await fs.readFile('public/layout-tomo.json')),catalog=JSON.parse(await fs.readFile('public/catalog-tomo.json'));
+ const context={config:{layout,catalog,executionDefaults:{},cluster:false},savedJobDefaults:new Map(),alignmentCpuDefault(){},workstationDefaults:()=>({}),classSelectionDefaults:(_layout,_schema,defaults)=>defaults};
+ vm.createContext(context);vm.runInContext(chunk,context);
+ const values=vm.runInContext('newDefaults(50)',context);
+ assert.equal(values.dose_rate,'');assert.equal(values.kV,'300');
 });
 
 test('sequential suggestions never overwrite an existing STA job editor',async()=>{

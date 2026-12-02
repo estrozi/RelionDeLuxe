@@ -7,6 +7,11 @@ import os from 'node:os';
 import {preflight,starRules,missingColumns} from '../lib/preflight.mjs';
 import {NativeAdapter} from '../lib/native.mjs';
 
+test('STA Import requires an explicitly positive dose rate',async()=>{
+ const args={project:process.cwd(),layout:{name:'Import tilt series'},schema:{options:[{key:'dose_rate',default:'3',type:6}]},adapter:{submit:()=>assert.fail('Invalid dose must be rejected before native preview')},values:{}};
+ for(const dose_rate of ['', '0', '-1', 'not-a-number'])await assert.rejects(preflight({...args,values:{dose_rate}}),/Dose rate per tilt-image is required and must be positive/);
+});
+
 test('STAR rules distinguish fresh classification, prediction alignment and conditional fields',()=>{
  const fresh=starRules('2D classification','fn_img','ParticleGroupMetadata.star',{});
  assert(!fresh.some(r=>r.all.includes('rlnAngleRot')));
