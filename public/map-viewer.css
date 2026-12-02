@@ -21,3 +21,6 @@ html[data-theme=guinea]{--page:#fff4d9;--text:#332a20;--muted:#5b5645;--line:#d5
 #angular-inset-body small{display:block;text-align:center}
 #angular-inset.collapsed{width:auto;min-width:205px;padding-bottom:0}
 #angular-inset.collapsed #angular-inset-body{display:none}
+.angular-dot-control{display:flex;align-items:center;gap:8px;margin:4px 0 0;font-size:12px;white-space:nowrap}
+.angular-dot-control input[type=range]{flex:1;min-width:0;margin:0}
+.angular-dot-control output{min-width:30px;text-align:right}
