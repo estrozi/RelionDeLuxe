@@ -15,3 +15,24 @@ export function addAngularDistribution(stage,NGL,cylinders){
  }}catch(e){for(const component of components)stage.removeComponent(component);throw e;}
  return {setVisibility(visible){for(const component of components)component.setVisibility(visible);}};
 }
+
+// Equirectangular view of the same directions and RGB values used by the 3D cylinders.
+// A cylinder points from its start to its end; its length is not an angle.
+export function angularProjection(cylinders,columns=360,rows=180){
+ const sums=new Float64Array(columns*rows*3),counts=new Uint32Array(columns*rows);
+ for(const {start,end,color} of cylinders){
+  const [x,y,z]=end.map((v,i)=>v-start[i]),length=Math.hypot(x,y,z);
+  if(!(length>0))continue;
+  const azimuth=Math.atan2(y,x),elevation=Math.atan2(z,Math.hypot(x,y));
+  const col=Math.min(columns-1,Math.floor((azimuth+Math.PI)/(2*Math.PI)*columns));
+  const row=Math.min(rows-1,Math.floor((Math.PI/2-elevation)/Math.PI*rows));
+  const index=row*columns+col;counts[index]++;
+  for(let channel=0;channel<3;channel++)sums[index*3+channel]+=color[channel];
+ }
+ const pixels=new Uint8ClampedArray(columns*rows*4);
+ for(let i=0;i<counts.length;i++)if(counts[i]){
+  for(let channel=0;channel<3;channel++)pixels[i*4+channel]=Math.round(255*sums[i*3+channel]/counts[i]);
+  pixels[i*4+3]=255;
+ }
+ return {columns,rows,pixels,counts};
+}

@@ -1,6 +1,7 @@
 import {localResolutionFile,resolutionRange,sampleResolution,resolutionColor} from './local-resolution-color.js';
 import {boundedVolume} from './surface-budget.js';
 import {addAngularDistribution} from './bild.js';
+import {setupAngularInset} from './angular-inset.js';
 const $=s=>document.querySelector(s),params=new URLSearchParams(location.hash.slice(1));
 const file=params.get('file')||'',token=params.get('token')||sessionStorage.getItem('relion-token')||'';
 if(token)sessionStorage.setItem('relion-token',token);
@@ -122,7 +123,7 @@ try{
  stage.tasks.onZeroOnce(()=>stage.autoView(0));$('#surface-controls').disabled=false;
 
  // Missing distributions are normal for maps from other job types.
- try{const response=await fetch('/api/map-angular-distribution?file='+encodeURIComponent(file),{headers:{'X-Relion-Token':token},signal:abort.signal});const result=await response.json();if(!response.ok)throw Error(result.error||'Distribution request failed');if(result.cylinders.length){const angular=addAngularDistribution(stage,NGL,result.cylinders);$('#angular-controls').hidden=false;$('#angular-file').textContent=result.file;$('#angular-visible').onchange=()=>angular.setVisibility($('#angular-visible').checked);stage.autoView(0);}}
+ try{const response=await fetch('/api/map-angular-distribution?file='+encodeURIComponent(file),{headers:{'X-Relion-Token':token},signal:abort.signal});const result=await response.json();if(!response.ok)throw Error(result.error||'Distribution request failed');if(result.cylinders.length){const angular=addAngularDistribution(stage,NGL,result.cylinders);$('#angular-controls').hidden=false;$('#angular-file').textContent=result.file;$('#angular-visible').onchange=()=>angular.setVisibility($('#angular-visible').checked);setupAngularInset($('#angular-inset'),$('#angular-projection'),result.cylinders);stage.autoView(0);}}
  catch(e){if(!abort.signal.aborted)status('Map loaded; angular distribution unavailable: '+e.message);}
 
 }
