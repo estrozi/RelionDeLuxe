@@ -13,6 +13,12 @@
       {
         "field": "context.hasCompletedExtractJob",
         "equals": true
+      },
+      {
+        "not": {
+          "field": "values.do_dominant_3d",
+          "equals": "Yes"
+        }
       }
     ]
   }
