@@ -1,9 +1,22 @@
 import {angularProjection} from './bild.js';
 
-export function drawAngularInset(canvas,cylinders){
- const {columns,rows,pixels}=angularProjection(cylinders);
+export function suggestedDotRadius(projection){
+ const occupied=projection.counts.reduce((sum,count)=>sum+(count>0),0);
+ return Math.min(24,Math.max(1,Math.round(Math.sqrt(projection.columns*projection.rows/Math.max(1,occupied))/2*2)/2));
+}
+
+export function drawAngularInset(canvas,projection,radius){
+ const {columns,rows,pixels,counts}=projection;
  const source=document.createElement('canvas');source.width=columns;source.height=rows;
- source.getContext('2d').putImageData(new ImageData(pixels,columns,rows),0,0);
+ const dots=source.getContext('2d');
+ for(let i=0;i<counts.length;i++)if(counts[i]){
+  const col=i%columns,row=Math.floor(i/columns),p=i*4;
+  dots.fillStyle=`rgb(${pixels[p]} ${pixels[p+1]} ${pixels[p+2]})`;
+  for(const shift of [0,-columns,columns]){
+   if(shift&&!(shift<0?col+radius>=columns:col-radius<0))continue;
+   dots.beginPath();dots.arc(col+0.5+shift,row+0.5,radius,0,2*Math.PI);dots.fill();
+  }
+ }
  canvas.width=840;canvas.height=510;
  const ctx=canvas.getContext('2d'),left=64,top=16,width=752,height=430;
  ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);
@@ -17,7 +30,10 @@ export function drawAngularInset(canvas,cylinders){
 }
 
 export function setupAngularInset(panel,canvas,cylinders){
- drawAngularInset(canvas,cylinders);panel.hidden=false;
+ const projection=angularProjection(cylinders),size=panel.querySelector('#angular-dot-size'),value=panel.querySelector('#angular-dot-value');
+ size.value=String(suggestedDotRadius(projection));
+ const redraw=()=>{value.textContent=size.value+'°';drawAngularInset(canvas,projection,Number(size.value));};
+ size.oninput=redraw;redraw();panel.hidden=false;
  const bar=panel.querySelector('#angular-inset-bar'),toggle=panel.querySelector('#angular-inset-toggle');
  toggle.onclick=()=>{const collapsed=panel.classList.toggle('collapsed');toggle.textContent=collapsed?'+':'−';toggle.title=collapsed?'Expand projection':'Minimize projection';toggle.setAttribute('aria-expanded',String(!collapsed));};
  bar.addEventListener('pointerdown',event=>{
