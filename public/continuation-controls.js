@@ -11,9 +11,9 @@ export function halfValue(value){
  return String(half);
 }
 
-export function increaseContinuationIterations(layout,values,previous){
+export function increaseContinuationIterations(layout,values,previous,status){
  const file=String(values.fn_cont||'').trim();
- if(!['2D classification','3D classification','3D initial reference'].includes(layout.name)||!file||file===String(previous||'').trim())return null;
+ if(status!=='Succeeded'||!['2D classification','3D classification','3D initial reference'].includes(layout.name)||!file||file===String(previous||'').trim())return null;
  const grad=values.do_grad==='Yes',em=values.do_em==='Yes';
  if(layout.name==='2D classification'&&grad===em)return null;
  const key=layout.name!=='2D classification'?'nr_iter':grad?'nr_iter_grad':'nr_iter_em',step=layout.name==='3D initial reference'||key==='nr_iter_grad'?50:10,n=Number(values[key]);
