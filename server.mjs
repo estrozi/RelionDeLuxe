@@ -5,7 +5,7 @@ import {adaptRelionLayouts,relionCompatibility} from './lib/relion-compatibility
 import {alignedStackManifest} from './lib/aligned-stack.mjs';
 import {tiltManifest,exclusionView,saveExclusion} from './lib/tilt-excluder.mjs';
 import {nextJobRoot,loadNextDefinitions,readNextDefinition,nextJobDirectories} from './lib/next-job-definitions.mjs';
-import {initialModelThumbnail,refinementThumbnail,classificationThumbnails,maskThumbnail,reconstructionThumbnail} from './lib/refinement-thumbnail.mjs';
+import {initialModelThumbnail,refinementThumbnail,classificationThumbnails,maskThumbnail,postprocessThumbnail,reconstructionThumbnail} from './lib/refinement-thumbnail.mjs';
 import {groupPending} from './lib/scheduler-readiness.mjs';
 import {classRankerOverride} from './lib/class-ranker-override.mjs';
 import {completionMarkers} from './lib/completion-markers.mjs';
@@ -620,6 +620,7 @@ const server=http.createServer(async(req,res)=>{
     }
     if(tomo&&layout.find(l=>l.id===job.type)?.name==='Reconstruct particle')return json(res,200,await reconstructionThumbnail(project,readRoots,name,url.searchParams.get('axis')||'Z',url.searchParams.has('slice')?Number(url.searchParams.get('slice')):null));
     if(layout.find(l=>l.id===job.type)?.name==='Mask creation')return json(res,200,await maskThumbnail(project,readRoots,name,url.searchParams.get('axis')||'Z',url.searchParams.has('slice')?Number(url.searchParams.get('slice')):null));
+    if(layout.find(l=>l.id===job.type)?.name==='Post-processing')return json(res,200,await postprocessThumbnail(project,readRoots,name,url.searchParams.get('axis')||'Z',url.searchParams.has('slice')?Number(url.searchParams.get('slice')):null));
     if(layout.find(l=>l.id===job.type)?.name!=='3D auto-refine')throw Error('Select a 3D refinement or classification job.');
     return json(res,200,await refinementThumbnail(project,readRoots,name,url.searchParams.get('axis')||'Z',url.searchParams.has('slice')?Number(url.searchParams.get('slice')):null));
    }

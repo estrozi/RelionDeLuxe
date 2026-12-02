@@ -501,7 +501,7 @@ let refinementThumbJob='',refinementThumbTime=0,refinementThumbBusy=false,refine
 async function updateRefinementThumbnail(){
  if(workspaceFeed)return;
  let canvas=$('#refinement-thumbnail');
- const name=selected,eligible=['3D auto-refine','3D classification','3D initial reference','Mask creation','Reconstruct particle'].includes(config.layout.find(l=>l.id===current()?.type)?.name);
+ const name=selected,eligible=['3D auto-refine','3D classification','3D initial reference','Mask creation','Post-processing','Reconstruct particle'].includes(config.layout.find(l=>l.id===current()?.type)?.name);
  if(!canvas){canvas=el('span');canvas.id='refinement-thumbnail';canvas.hidden=true;canvas.setAttribute('aria-label','Central slice of latest refinement half-map');const wrap=el('span',undefined,'refinement-thumbnail-wrap'),buttons=el('span',undefined,'refinement-thumbnail-axes');
  const slider=el('input');slider.type='range';slider.id='refinement-thumbnail-slice';slider.min='0';slider.max='0';slider.step='1';slider.setAttribute('aria-label','Refinement preview slice');slider.oninput=()=>{refinementThumbSlice=Number(slider.max)>0?Number(slider.value)/Number(slider.max):0;refinementThumbRevision++;refinementThumbTime=0;slider.title=refinementThumbAxis+' slice '+(Number(slider.value)+1)+' of '+(Number(slider.max)+1);updateRefinementThumbnail();};
  wrap.hidden=true;wrap.append(slider,canvas,buttons);$('#editor-selected-name').after(wrap);
@@ -682,15 +682,17 @@ convergenceScaled.onchange=()=>{
 applyConvergenceScale();
 let significantSnapshot=null,significantJob='',significantRequest=null;
 function showSignificantSamples(){
- const tab=$('[data-log=significant-samples]'),peak=significantJob===selected?significantSnapshot?.peak:null;
- tab.hidden=!(peak?.zScore>150);tab.classList.toggle('critical',!!peak&&peak.zScore>200);
+ const tab=$('[data-log=significant-samples]'),latest=significantJob===selected?significantSnapshot?.iterations?.at(-1):null;
+ tab.hidden=!latest;tab.classList.toggle('critical',!!latest&&latest.zScore>200);tab.classList.toggle('healthy',!!latest&&latest.zScore<150);
+ tab.title=latest?.zScore<150?'Latest significant-samples z-score is below 150. Click to inspect the iteration history.':'The number of significant samples is growing big. Consider stopping this job, adding an additional argument such as --maxsig 50000 in the Running tab, and continuing it.';
  if(tab.hidden&&logKind==='significant-samples')logKind='stdout';
 }
 function significantSampleText(){
- const data=significantSnapshot,peak=data?.peak;
- if(!peak)return 'No completed iteration data is available yet.';
- return 'Largest significant-samples z-score: '+peak.zScore.toFixed(1)+' (iteration '+peak.iteration+')\n'
-  +'Maximum: '+peak.maximum.toLocaleString()+' · Mean: '+peak.mean.toFixed(1)+' · Standard deviation: '+peak.deviation.toFixed(1)+'\n\n'
+ const data=significantSnapshot,latest=data?.iterations?.at(-1),peak=data?.peak;
+ if(!latest)return 'No completed iteration data is available yet.';
+ return 'Latest significant-samples z-score: '+latest.zScore.toFixed(1)+' (iteration '+latest.iteration+')\n'
+  +'Maximum: '+latest.maximum.toLocaleString()+' · Mean: '+latest.mean.toFixed(1)+' · Standard deviation: '+latest.deviation.toFixed(1)+'\n'
+  +'Highest recorded z-score: '+peak.zScore.toFixed(1)+' (iteration '+peak.iteration+')\n\n'
   +'Iteration   Maximum   z-score\n'
   +data.iterations.map(item=>String(item.iteration).padStart(9)+'   '+String(item.maximum).padStart(7)+'   '+item.zScore.toFixed(1)).join('\n')
   +(data.warnings.length?'\n\nIncomplete files: '+data.warnings.join('; '):'')

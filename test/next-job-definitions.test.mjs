@@ -21,6 +21,7 @@ for(const mode of ['spa','tomo'])test('valid starter definitions: '+mode,async()
  for(const defs of Object.values(result.definitions))for(const d of defs){assert.ok(d.iconNames.length);assert.equal(d.iconNames.length,new Set(d.iconNames).size);}
  assert.deepEqual(result.definitions[1].find(d=>d.target===2).iconNames,['CTF estimation']);
   if(mode==='spa'){
+   assert(result.definitions[9].some(d=>d.target===12&&d.source==='relion.class3d'));
    const select=result.definitions[7],job={status:'Succeeded'};
    const noCtf=select.filter(d=>nextCondition(d.when,nextContext(job,{},[])));
    const withCtf=select.filter(d=>nextCondition(d.when,nextContext(job,{},[{type:2,status:'Succeeded'}])));
@@ -46,6 +47,13 @@ for(const mode of ['spa','tomo'])test('valid starter definitions: '+mode,async()
   assert.deepEqual(result.definitions[4].find(d=>d.action==='continue-manual').iconNames,['Auto-picking']);
  }
  assert.deepEqual(result.definitions[12].find(d=>d.action==='continue-with-mask').iconNames,['3D auto-refine']);
+});
+test('existing project receives the Class3D mask starter once and preserves its removal',async t=>{
+ const project=await fs.mkdtemp(path.join(os.tmpdir(),'nextjobs-classmask-'));t.after(()=>fs.rm(project,{recursive:true,force:true}));
+ const folder=path.join(project,'next-job','SPA','Class3D');await fs.mkdir(folder,{recursive:true});
+ await nextJobRoot(root,project,{seed:true});const file=path.join(folder,'02-draft-relion-maskcreate.json');
+ assert.equal(JSON.parse(await fs.readFile(file)).target,'relion.maskcreate');
+ await fs.unlink(file);await nextJobRoot(root,project,{seed:true});await assert.rejects(fs.stat(file),{code:'ENOENT'});
 });
 test('project starter copy preserves user removals',async t=>{
  const project=await fs.mkdtemp(path.join(os.tmpdir(),'nextjobs-'));t.after(()=>fs.rm(project,{recursive:true,force:true}));
