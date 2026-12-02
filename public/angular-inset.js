@@ -30,9 +30,14 @@ export function drawAngularInset(canvas,projection,radius){
 }
 
 export function setupAngularInset(panel,canvas,cylinders){
- const projection=angularProjection(cylinders),size=panel.querySelector('#angular-dot-size'),value=panel.querySelector('#angular-dot-value');
+ let projection=angularProjection(cylinders);
+ const size=panel.querySelector('#angular-dot-size'),value=panel.querySelector('#angular-dot-value');
  size.value=String(suggestedDotRadius(projection));
  const redraw=()=>{value.textContent=size.value+'°';drawAngularInset(canvas,projection,Number(size.value));};
+ for(const radio of panel.querySelectorAll('input[name="angular-pole"]'))radio.onchange=()=>{
+  if(!radio.checked)return;
+  projection=angularProjection(cylinders,360,180,radio.value);redraw();
+ };
  size.oninput=redraw;redraw();panel.hidden=false;
  const bar=panel.querySelector('#angular-inset-bar'),toggle=panel.querySelector('#angular-inset-toggle');
  toggle.onclick=()=>{const collapsed=panel.classList.toggle('collapsed');toggle.textContent=collapsed?'+':'−';toggle.title=collapsed?'Expand projection':'Minimize projection';toggle.setAttribute('aria-expanded',String(!collapsed));};

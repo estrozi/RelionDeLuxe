@@ -18,3 +18,11 @@ test('projection dot radius follows occupied angular sample spacing',()=>{
  counts.fill(1);assert.equal(suggestedDotRadius({columns:360,rows:180,counts}),1);
  counts.fill(0);assert.equal(suggestedDotRadius({columns:360,rows:180,counts}),24);
 });
+test('X, Y, Z pole views use cyclic right-handed axes while Z remains the default',()=>{
+ const cylinder={start:[1,2,3],end:[2,2,3],radius:1,color:[1,0,0]};
+ const cell=pole=>angularProjection([cylinder],8,4,pole).counts.findIndex(Boolean);
+ assert.equal(cell(),2*8+4);assert.equal(cell('Z'),cell());
+ assert.equal(cell('X'),0*8+4); // +X is the north pole.
+ assert.equal(cell('Y'),2*8+6); // +X is 90° azimuth around Y.
+ assert.throws(()=>angularProjection([cylinder],8,4,'Q'),/Unknown projection pole/);
+});
