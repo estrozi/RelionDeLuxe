@@ -240,6 +240,7 @@ async function exclusionContext(job){
  return {manifest,writable:!readonly&&current.status==='Running'};
 }
 const tomoEditLocks=new Set();
+const nativeViewerWarnings=new Set();
 async function post(url,b){
  if(!demo&&['/api/run','/api/schedule','/api/continue','/api/scheduler','/api/ideal-schedule','/api/pinned-execute'].includes(url.pathname)&&!await projectDefaults.revision())throw Error('Review and save Workstation / cluster defaults before launching or scheduling jobs.');
  if(readonly && !['/api/preview','/api/delete-plan','/api/restore-plan','/api/ideal-capture','/api/ideal-validate','/api/ideal-plan'].includes(url.pathname))throw new Error('Server is read-only');
@@ -426,6 +427,18 @@ async function post(url,b){
   if(demo)return {message:'Demo note acknowledged; it is not saved to disk.'};
   const file=await jobFile(b.job,'note.txt');const temp=file+'.'+randomUUID();await fs.writeFile(temp,b.text,{mode:0o600,flag:'wx'});await fs.rename(temp,file);return {};
  }
+ if(url.pathname==='/api/native-viewer-fallback'){
+  const j=await currentJob(b.job);
+  if(typeof b.file!=='string'||![...j.inputs,...j.outputs].includes(b.file))throw Error('Select an input/output node of this job');
+  if(!['Input','Output'].includes(b.kind))throw Error('Invalid node direction');
+  const key=JSON.stringify([b.job,b.file,b.kind]);
+  if(!nativeViewerWarnings.has(key)){
+   nativeViewerWarnings.add(key);
+   if(nativeViewerWarnings.size>5000)nativeViewerWarnings.delete(nativeViewerWarnings.values().next().value);
+   console.warn('[Viewer fallback] Open native viewer on workstation: '+b.kind+' '+b.file+' ('+b.job+')');
+  }
+  return {};
+ }
  if(url.pathname==='/api/display'){
   if(demo)throw new Error('Native viewers require live mode on the workstation.');
   const j=await currentJob(b.job);if(![...j.inputs,...j.outputs].includes(b.file))throw new Error('Select an input/output node of this job');
@@ -475,7 +488,7 @@ const server=http.createServer(async(req,res)=>{
      if(url.pathname==='/api/ctf-preview'){
       if(b.job)throw Error('CTF preview is only available for drafts.');
       if(ctfPreviewBusy)throw Error('A CTF preview is already running. Please wait.');
-      ctfPreviewBusy=true;try{return await ctfPreview(project,readRoots,b,{debug});}finally{ctfPreviewBusy=false;}
+      ctfPreviewBusy=true;try{return await ctfPreview(project,readRoots,b);}finally{ctfPreviewBusy=false;}
      }
      if(logPreviewBusy)throw Error('A LoG preview is already running. Please wait.');
      logPreviewBusy=true;try{return await logPickingPreview(project,readRoots,b);}finally{logPreviewBusy=false;}
