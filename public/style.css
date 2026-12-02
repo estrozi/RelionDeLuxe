@@ -687,6 +687,13 @@ body>.topbar{position:sticky;top:0;z-index:30}
 .convergence-scroll-top>div{height:1px}
 
 .ctf-live-fields{grid-template-columns:auto minmax(200px,1fr) minmax(200px,1fr) auto auto;gap:8px}
+.log-tabs [data-log=significant-samples]:not([hidden]){color:#946400;font-weight:700}
+.log-tabs [data-log=significant-samples].critical:not([hidden]){color:#bd2424}
+.log-tabs [data-log=significant-samples].active{border-bottom-color:currentColor}
+.log-toolbar .log-tabs{min-width:0;overflow-x:auto}
+.log-toolbar #copy-log{flex-shrink:0}
+:root[data-theme=dark] .log-tabs [data-log=significant-samples]:not([hidden]){color:#ffca47}
+:root[data-theme=dark] .log-tabs [data-log=significant-samples].critical:not([hidden]){color:#ff7777}
 .ctf-live-fields .ctf-box-select select{width:72px}
 .ctf-live-fields>.field[data-key="dfmin"] input,.ctf-live-fields>.field[data-key="dfmax"] input{width:82px}
 @media(max-width:1100px){.ctf-live-fields{grid-template-columns:repeat(2,minmax(0,1fr))}}

@@ -50,6 +50,7 @@ import {workstationDefaults,pickingGpu,polishingTrainingResources} from './publi
 import {exoticStarInputs} from './lib/inputs.mjs';
 import {SCREENING,ScreeningAdapter,screeningSchema,screeningLayout,screeningManifest,saveScreening,localPath,countScreeningImages} from './lib/screening.mjs';
 import {convergence} from './lib/convergence.mjs';
+import {significantSamples} from './lib/significant-samples.mjs';
 import {autopickManualSettings} from './lib/browser-picker.mjs';
 import {importFrames} from './lib/import-frames.mjs';
 import {logPickingProgress} from './lib/browser-picker.mjs';
@@ -648,6 +649,7 @@ const server=http.createServer(async(req,res)=>{
    if(url.pathname==='/api/screening-count'){if(req.method!=='GET')return json(res,405,{error:'Method not allowed'});return json(res,200,{count:await countScreeningImages(project,readRoots,url.searchParams.get('path'))});}
    if(url.pathname==='/api/config')return json(res,200,{screeningReadRoot,nextJobs:await loadNextDefinitions(await nextJobRoot(ROOT,project,{seed:!demo&&!readonly&&await hasProject()}),tomo?'tomo':'spa',layout,catalog),version:releaseVersion,relionVersions,executionDefaults:await projectDefaults.read(),executionRevision:await projectDefaults.revision(),executionKeys,cluster,submissionScripts,detectedResources,denoiseDisabledReason,mode:tomo?'tomo':'spa',demo,readonly,debug,project:demo?(tomo?'STA tutorial · demonstration':'SPA tutorial · demonstration'):project,catalog,layout,provenance,initialized:await hasProject()});
    if(url.pathname==='/api/convergence'){const job=await currentJob(url.searchParams.get('job'));const name=layout.find(l=>l.id===job.type)?.name;if(!['2D classification','3D classification','3D auto-refine'].includes(name))throw Error('Select a classification or 3D auto-refine job.');return json(res,200,await convergence(project,readRoots,job.name,name==='2D classification'?'2d':name==='3D auto-refine'?'refine3d':'3d'));}
+   if(url.pathname==='/api/significant-samples'){const job=await currentJob(url.searchParams.get('job'));const name=layout.find(l=>l.id===job.type)?.name;if(!['3D classification','3D auto-refine'].includes(name))throw Error('Select a 3D classification or 3D auto-refine job.');return json(res,200,demo?{iterations:[],peak:null,warnings:[]}:await significantSamples(project,readRoots,job.name));}
    if(url.pathname==='/api/extraction-inversion')return json(res,200,demo||tomo?{}:await extractionInversion(project,adapter,await adapter.call(['state']),url.searchParams.get('input'),layout.find(l=>l.name==='Auto-picking')?.id));
    if(url.pathname==='/api/sequential-defaults')return json(res,200,demo?{}:await sequentialDefaults(project,readRoots,await adapter.call(['state']),layout,catalog,Number(url.searchParams.get('type')),{convertGains:!readonly}));
    if(url.pathname==='/api/motion-gain-reference'){if(demo||readonly)throw Error('Gain conversion requires a writable native project.');return json(res,200,{path:await motionGainReference(project,readRoots,url.searchParams.get('file'))});}

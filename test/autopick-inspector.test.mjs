@@ -35,6 +35,13 @@ test('native viewer tooltip reports the fallback node',()=>{
  assert.equal(nodes[0].title,'Open native viewer on workstation');
  assert.deepEqual(JSON.parse(JSON.stringify(reports)),[{job:'AutoPick/job003/',file:'AutoPick/job003/other.star',kind:'Output'}]);
 });
+test('movies.star is metadata without a viewer for both producer and consumer',()=>{
+ for(const kind of ['Input','Output']){
+  const {nodes,reports}=render({file:'Import/job001/movies.star',kind,id:5});
+  assert.equal(nodes[0].tag,'div');assert.equal(nodes[0].title,'Movie list metadata — no viewer available.');
+  assert.equal(reports.length,0);
+ }
+});
 
 test('Particle extraction input from Auto-picking opens the producer read-only picker',()=>{
  const {nodes,document}=render({kind:'Input',id:5});
