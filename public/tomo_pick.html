@@ -11,8 +11,8 @@
 <label>Contrast (σ) <input id="contrast" type="range" min=".25" max="5" value="3" step=".05"></label>
 <label>Brightness <input id="brightness" type="range" min="-2" max="2" value="0" step=".05"></label>
 <label><input id="invert" type="checkbox"> Invert</label>
-<span id="pick-controls" hidden><label><input id="crosses" type="checkbox" checked> Crosses</label><label id="elements-control" hidden><input id="elements" type="checkbox" checked> Elements</label><label>± <input id="depth" type="number" min="0" max="10000" value="2" step="1"> slices</label></span>
 </section>
+<span id="pick-controls" hidden><label><input id="crosses" type="checkbox" checked> Crosses</label><label id="elements-control" hidden><input id="elements" type="checkbox" checked> Supports</label><label>± <input id="depth" type="number" min="0" max="10000" value="2" step="1"> slices</label></span>
 <p id="status" role="status">Loading tomograms…</p><p id="warning" role="alert" hidden></p>
 <main id="viewport" tabindex="0" aria-label="Tomogram slice; scroll to inspect the full image"><div id="image"><canvas id="density"></canvas><canvas id="overlay" aria-label="Read-only particle coordinates"></canvas></div></main>
 <footer id="info">Coordinates are read-only. No picking or saving is performed.</footer>
