@@ -3,14 +3,34 @@ import {moveSupport,excludeRectangle,supportUndo,fitPointRectangle} from './tomo
 import {supportMenu,supportColor} from './support-menu.js';
 import {sampleSupports,constrainSupports,rotateSphereSupport,freezeSphereSampling,resampleSphere} from './tomo-supports.js';
 import {requestId} from './request-id.js';
+export function sphereFitButtonState(fitting,busy,writable,hasItem){
+ return {startDisabled:busy||!writable||!hasItem||!!fitting,endDisabled:busy||!writable||!fitting||fitting.points.length<4};
+}
 export function createTomoEditor({context,job,token,getItem,onChange,setStatus,onSelectSupport=()=>{}}){
  let initialized=false,lastIssues=[];let supports=context.supports||[],revision=context.revision,dirty=false,busy=false,active=null,samples=[];
  let fitting=null;
  const undoHistory=supportUndo(supports);
  const section=document.createElement('section');section.className='controls tomo-edit-controls';
- section.innerHTML='<strong>Picking</strong><label>Type <select id="support-type"><option>particles</option><option>spheres</option><option>filaments</option><option>surfaces</option></select></label><label>Element <button id="support-element" type="button" aria-label="Support element"></button></label><button id="support-new">New element</button><button id="support-delete">Delete element</button><button id="sphere-resample">Resample sphere</button><button id="sphere-clean">Clean sphere</button><button id="fit-sphere-start">Fit sphere start</button><button id="fit-sphere-end">Fit sphere end</button><label>Radius (Å) <input id="support-radius" type="number" min=".1" value="200" step="1"></label><label>Spacing (Å) <input id="support-spacing" type="number" min=".1" value="60" step="1"></label><label><input id="support-flip" type="checkbox"> Flip surface normals</label><label>Step (Å) <input id="support-step" type="number" min=".1" step=".1" value="10"></label><span class="support-arrows" role="group" aria-label="Move support in displayed plane"><button id="support-left" title="Move support left by one step" aria-label="Move support left">←</button><button id="support-up" title="Move support up by one step" aria-label="Move support up">↑</button><button id="support-down" title="Move support down by one step" aria-label="Move support down">↓</button><button id="support-right" title="Move support right by one step" aria-label="Move support right">→</button></span><label>Search ± (Å) <input id="optm-range" type="number" min=".1" max="1000" step="1" value="20"></label><button id="optm-x">Optm X</button><button id="optm-y">Optm Y</button><button id="optm-z">Optm Z</button><button id="optm-r">Optm R</button><button id="optm-undo" title="Undo the most recent edit">Undo</button><button id="support-save">Save annotations</button><button id="support-finish">Save and finish job</button><span id="support-help"></span>';
+ section.innerHTML=`
+  <div class="tomo-edit-heading"><strong>Picking</strong><button id="picking-help-button" type="button" aria-haspopup="dialog">? Picking guide</button></div>
+  <div class="tomo-control-group" role="group" aria-label="Choose an element"><strong>Element</strong><label>Type <select id="support-type"><option>particles</option><option>spheres</option><option>filaments</option><option>surfaces</option></select></label><label>Selected <button id="support-element" type="button" aria-label="Support element"></button></label><button id="support-new">New element</button><button id="support-delete">Delete element</button></div>
+  <div class="tomo-control-group" role="group" aria-label="Element geometry"><strong>Shape</strong><label>Radius (Å) <input id="support-radius" type="number" min=".1" value="200" step="1"></label><label>Spacing (Å) <input id="support-spacing" type="number" min=".1" value="60" step="1"></label><label><input id="support-flip" type="checkbox"> Flip surface normals</label></div>
+  <div class="tomo-control-group" role="group" aria-label="Sphere sampling and fitting"><strong>Sphere</strong><button id="sphere-resample">Resample sphere</button><button id="sphere-clean">Clean sphere</button><button id="fit-sphere-start">Fit sphere start</button><button id="fit-sphere-end">Fit sphere end</button></div>
+  <div class="tomo-control-group" role="group" aria-label="Move the selected element"><strong>Move</strong><label>Step (Å) <input id="support-step" type="number" min=".1" step=".1" value="10"></label><span class="support-arrows" role="group" aria-label="Move support in displayed plane"><button id="support-left" title="Move support left by one step" aria-label="Move support left">←</button><button id="support-up" title="Move support up by one step" aria-label="Move support up">↑</button><button id="support-down" title="Move support down by one step" aria-label="Move support down">↓</button><button id="support-right" title="Move support right by one step" aria-label="Move support right">→</button></span></div>
+  <div class="tomo-control-group" role="group" aria-label="Optimize the selected element"><strong>Optimize</strong><label>Search ± (Å) <input id="optm-range" type="number" min=".1" max="1000" step="1" value="20"></label><button id="optm-x">Optm X</button><button id="optm-y">Optm Y</button><button id="optm-z">Optm Z</button><button id="optm-r">Optm R</button><button id="optm-undo" title="Undo the most recent edit">Undo</button></div>
+  <div class="tomo-control-group" role="group" aria-label="Save picking results"><strong>Save</strong><button id="support-save">Save annotations</button><button id="support-finish">Save and finish job</button></div>
+  <span id="support-help" role="status"></span>`;
  document.querySelector('#status').before(section);
  const $=id=>section.querySelector('#'+id),find=()=>supports.find(s=>s.id===active),color=supportColor;
+ const guide=document.createElement('dialog');guide.className='tomo-picking-guide';
+ guide.innerHTML=`<form method="dialog"><button class="guide-close" aria-label="Close picking guide">Close</button></form>
+ <h2>Picking in tomograms</h2>
+ <p>Choose a tomogram, image source, X/Y/Z direction and slice in the display controls. Use the slice slider to move through the volume; Scale fits the view, and Contrast, Brightness and Invert change only how the image looks. Crosses and Elements show or hide annotations. The ± slices setting controls how far from the displayed slice crosses and rectangle edits reach.</p>
+ <h3>Create elements</h3><ol><li>Select a Type and click New element to start a separate element. Click in the image to place points; choose an existing element from Selected to edit it.</li><li>Particles: click each particle center. Filaments: click consecutive centerline points across slices. Spheres: click the center, then set Radius and Spacing. Surfaces: draw closed contours on parallel slices using the same view direction; Flip surface normals if necessary.</li><li>The Shape controls change the selected element. Sphere Resample regenerates its sampled particles and resets exclusions; Clean sphere removes its sampled particles.</li></ol>
+ <h3>Fit a sphere from its surface</h3><p>Press Fit sphere start, click at least four points on the sphere surface across different slices or directions, then press Fit sphere end. Start stays disabled during a fit. Red crosses mark fit points. Middle-drag a rectangle to remove visible fit points; Undo removes the last point. Escape cancels the fit. Save the fitted sphere to keep it.</p>
+ <h3>Refine and save</h3><p>Middle-drag a rectangle over visible crosses to exclude the selected element’s particles within the current ± slices range; Shift + middle-drag keeps only particles inside the rectangle after confirmation. Move translates the selected element in the displayed plane by Step Å. Optimize X/Y/Z/R searches for darker image values within Search ± Å; the current view direction cannot be optimized as a translation here. Undo restores the latest edit. Save annotations records your work without finishing; Save and finish job publishes the selection. Unsaved changes or fit points trigger a leave-page warning.</p>
+ <p>In a read-only view, the display controls remain usable, while picking and saving are unavailable.</p>`;
+ document.body.append(guide);$('picking-help-button').onclick=()=>guide.showModal();
  const elementMenu=supportMenu($('support-element'),choose);
  $('support-type').value=context.defaultType;$('support-spacing').value=context.spacing;
  function changed(){dirty=true;refresh(true);undoHistory.record(supports);onChange();}
@@ -33,9 +53,11 @@ export function createTomoEditor({context,job,token,getItem,onChange,setStatus,o
   $('support-save').disabled=busy||!context.writable;
   $('support-finish').disabled=busy||!context.writable||!samples.length||!!lastIssues.length;
   $('support-save').textContent=dirty?'Save annotations *':'Save annotations';
-  if(fitting){section.querySelectorAll('input,select,button').forEach(x=>x.disabled=true);$('fit-sphere-start').disabled=false;$('optm-undo').disabled=!fitting.points.length;$('support-help').textContent=`Fit sphere: ${fitting.points.length} points. Click surface points on different slices/directions. Middle-drag deletes visible fit points; Undo removes the last point; Escape cancels.`;}
-  $('fit-sphere-end').disabled=busy||!context.writable||!fitting||fitting.points.length<4;
-  $('fit-sphere-start').disabled=busy||!context.writable||!getItem();
+  if(fitting){section.querySelectorAll('input,select,button').forEach(x=>x.disabled=true);$('optm-undo').disabled=!fitting.points.length;$('support-help').textContent=`Fit sphere: ${fitting.points.length} points. Click surface points on different slices/directions. Middle-drag deletes visible fit points; Undo removes the last point; Escape cancels.`;}
+  const fitButtons=sphereFitButtonState(fitting,busy,context.writable,!!getItem());
+  $('fit-sphere-end').disabled=fitButtons.endDisabled;
+  $('fit-sphere-start').disabled=fitButtons.startDisabled;
+  $('picking-help-button').disabled=false;
   for(const id of ['tomogram','source'])document.querySelector('#'+id).disabled=!!fitting;
 
  }

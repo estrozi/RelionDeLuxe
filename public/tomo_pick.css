@@ -10,6 +10,13 @@ html[data-theme=dark]{color:#edf3fa;background:#18232f;--panel:#243444;--border:
 html[data-theme=brazil]{color:#164b2c;background:#fff7c2;--panel:#e7efb0}html[data-theme=france]{color:#16356c;background:#eef3fc;--panel:#dce8fc}
 
 .tomo-edit-controls input[type=number]{width:65px}.tomo-edit-controls #support-help{flex-basis:100%;font-size:11px}.tomo-edit-controls{max-height:30vh;overflow:auto}#density{cursor:crosshair}
+.tomo-edit-heading{display:flex;align-items:center;gap:12px;flex-basis:100%}
+.tomo-control-group{display:flex;flex-wrap:wrap;align-items:center;gap:5px 8px;padding:5px 8px;border:1px solid var(--border);border-radius:5px;min-width:0}
+.tomo-control-group>strong{font-size:11px;min-width:48px}
+.tomo-control-group button{white-space:nowrap}
+.tomo-picking-guide{color:inherit;background:var(--panel);border:1px solid var(--border);border-radius:8px;max-width:min(680px,92vw);max-height:85vh;overflow:auto;line-height:1.5;padding:16px 22px}
+.tomo-picking-guide::backdrop{background:#0009}.tomo-picking-guide h2{margin-top:0}.tomo-picking-guide h3{margin-bottom:3px}.tomo-picking-guide p,.tomo-picking-guide ol{margin-top:4px}
+.tomo-picking-guide .guide-close{float:right}
 
 .support-menu-trigger{display:inline-flex;align-items:center;gap:7px;min-width:145px;padding:5px 8px;color:inherit;background:var(--panel);border:1px solid var(--border);border-radius:4px}
 .support-menu-trigger::after{content:'▾';margin-left:auto}.support-menu-trigger:disabled{opacity:.55}
