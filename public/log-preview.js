@@ -9,10 +9,11 @@ export function mountLogPreview({container,file,token,getValues,min,max,el}){
  box.append(label,canvas,status);const first=min?.closest('.field');if(first)first.before(box);else container.prepend(box);
  const controls=el('div',undefined,'log-preview-controls');
  const slider=(name,minValue,maxValue,step,value)=>{const label=el('label',name+' '),input=document.createElement('input');input.type='range';input.min=minValue;input.max=maxValue;input.step=step;input.value=value;input.setAttribute('aria-label',name);label.append(input);controls.append(label);return input;};
- const brightness=slider('Brightness',0,200,1,100),contrast=slider('Contrast',10,400,1,100);
+ const blur=slider('Blur',0,8,.25,0),brightness=slider('Brightness',0,200,1,100),contrast=slider('Contrast',10,400,1,100);
  const stage=el('div',undefined,'log-preview-stage'),left=el('div',undefined,'log-preview-side'),right=el('div',undefined,'log-preview-side');
  const threshold=document.createElement('input');threshold.type='number';threshold.step='0.01';threshold.placeholder='All';threshold.setAttribute('aria-label','Minimum picking figure of merit');const thresholdLabel=el('label','Min FOM ');thresholdLabel.className='log-scale';thresholdLabel.title='Hide preview picks below this figure of merit. Empty shows all. This display filter does not change job parameters or output files.';thresholdLabel.append(threshold);
- left.append(brightness.parentElement,thresholdLabel);right.append(contrast.parentElement,label);stage.append(left,canvas,right);box.insertBefore(stage,status);
+ const imageControls=el('div',undefined,'log-preview-image-controls');imageControls.append(blur.parentElement,brightness.parentElement);
+ left.append(imageControls,thresholdLabel);right.append(contrast.parentElement,label);stage.append(left,canvas,right);box.insertBefore(stage,status);
  const minRow=min?.closest('.field'),maxRow=max?.closest('.field');
  if(minRow&&maxRow){const pair=el('div',undefined,'log-diameter-pair');minRow.before(pair);pair.append(minRow,maxRow);}
 
@@ -23,7 +24,7 @@ export function mountLogPreview({container,file,token,getValues,min,max,el}){
  const draw=()=>{
   if(!image)return;const scale=Number(zoom.value);if(!(scale>=.05&&scale<=8))return;
   ctx.fillStyle='#151515';ctx.fillRect(0,0,256,256);
-  ctx.filter='brightness('+brightness.value+'%) contrast('+contrast.value+'%)';
+  ctx.filter='blur('+blur.value+'px) brightness('+brightness.value+'%) contrast('+contrast.value+'%)';
   ctx.drawImage(image,128-cx*scale,128-cy*scale,nx*scale,ny*scale);
   ctx.filter='none';
   ctx.strokeStyle='#00FF00';ctx.lineWidth=2;for(const p of points){if(!visible(p))continue;ctx.beginPath();ctx.arc(128+(p.x-cx)*scale,128+(p.y-cy)*scale,pickDiameter/pixel*scale/2,0,2*Math.PI);ctx.stroke();}
@@ -38,7 +39,7 @@ export function mountLogPreview({container,file,token,getValues,min,max,el}){
  const r=await fetch('/api/log-picking-preview',{method:'POST',headers:{'Content-Type':'application/json','X-Relion-Token':token,'X-Request-ID':requestId()},body:JSON.stringify({values:getValues(),micrograph,revision}),signal:abort.signal});const data=await r.json();if(!r.ok)throw Error(data.error);
  if(before!==signature()){result.textContent='Settings changed; test again.';return;}points=data.points;pickDiameter=data.diameter;hasResult=true;cachedSignature=before;previewCache.clear();previewCache.set(before,{...data,revision,threshold:threshold.value});updatePickCount();draw();
  }catch(e){if(e.name!=='AbortError')result.textContent=' '+e.message;}finally{test.disabled=false;refresh.disabled=false;}},options);
- brightness.addEventListener('input',draw,options);contrast.addEventListener('input',draw,options);
+ blur.addEventListener('input',draw,options);brightness.addEventListener('input',draw,options);contrast.addEventListener('input',draw,options);
  const diameterSliders=[];
  for(const [input,title] of [[min,'Minimum diameter (Å)'],[max,'Maximum diameter (Å)']]){
   if(!input)continue;
