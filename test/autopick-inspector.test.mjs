@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import vm from 'node:vm';
+import {downloadableOutput} from '../public/node-download.js';
 
 const source=await fs.readFile(new URL('../public/app.js',import.meta.url),'utf8');
 const inspector=source.slice(source.indexOf('function renderInspector(){'),source.indexOf('\nconst convergenceScaled='));
@@ -11,7 +12,7 @@ function render({file='AutoPick/job003/autopick.star',status='Succeeded',kind='O
  const document={documentElement:{dataset:{theme:'dark'}},createTextNode:text=>({text})};
  const job={name:id===4?'AutoPick/job003/':'Extract/job005/',status,inputs:kind==='Input'?[file]:[],outputs:kind==='Output'?[file]:[]};
  const reports=[];
- const context={current:()=>job,currentLayout:()=>({id,name:id===4?'Auto-picking':'Other'}),$:()=>element('div'),el:element,document,config:{mode:'spa'},values:{},state:{nodes:[{name:file,type:nodeType}],jobs:[{name:'AutoPick/job003/',type:4,outputs:[file.startsWith('AutoPick/')?file:'AutoPick/job003/autopick.star']}]},inspectedSavedModes:new Map(),nativeViewerNotified:new Set(),isMapNode:()=>false,appendConnectionNode:node=>nodes.push(node),highlightConnection(){},loadLog(){},URLSearchParams,token:'test token & value',task:fn=>fn(),api:(route,data)=>{if(route==='native-viewer-fallback'){reports.push(data);return Promise.resolve({});}throw Error('Native display must not be called');}};
+ const context={downloadableOutput,downloadNode:()=>Promise.resolve(),current:()=>job,currentLayout:()=>({id,name:id===4?'Auto-picking':'Other'}),$:()=>element('div'),el:element,document,config:{mode:'spa'},values:{},state:{nodes:[{name:file,type:nodeType}],jobs:[{name:'AutoPick/job003/',type:4,outputs:[file.startsWith('AutoPick/')?file:'AutoPick/job003/autopick.star']}]},inspectedSavedModes:new Map(),nativeViewerNotified:new Set(),isMapNode:()=>false,appendConnectionNode:node=>nodes.push(node),highlightConnection(){},loadLog(){},URLSearchParams,token:'test token & value',task:fn=>fn(),api:(route,data)=>{if(route==='native-viewer-fallback'){reports.push(data);return Promise.resolve({});}throw Error('Native display must not be called');}};
  vm.runInNewContext(inspector+'\nrenderInspector();',context);
  return {nodes,document,reports};
 }
