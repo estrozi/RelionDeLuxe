@@ -43,10 +43,25 @@ for(const mode of ['spa','tomo'])test('valid starter definitions: '+mode,async()
   }
  if(mode==='spa'){
   const pipeline=result.definitions[15].find(d=>d.action==='pipeline');assert.ok(pipeline);
+  const modelAngelo=result.definitions[15].find(d=>d.target===23);assert.ok(modelAngelo);
+  for(const [resolution,expected] of [[3.49,true],[3.5,false],[4,false],[undefined,false]])
+   assert.equal(nextCondition(modelAngelo.when,nextContext({status:'Succeeded',resolutionAngstrom:resolution},{})),expected);
   assert.deepEqual(pipeline.iconNames,['CTF refinement','3D auto-refine','Post-processing','Bayesian polishing']);
   assert.deepEqual(result.definitions[4].find(d=>d.action==='continue-manual').iconNames,['Auto-picking']);
  }
  assert.deepEqual(result.definitions[12].find(d=>d.action==='continue-with-mask').iconNames,['3D auto-refine']);
+});
+test('existing projects update only the original ModelAngelo starter once',async t=>{
+ const original={format:'RelionDeLuxe.next-job',version:1,source:'relion.postprocess',action:'draft',target:'modelangelo'};
+ for(const [suffix,definition] of [['original',original],['custom',{...original,label:'My ModelAngelo'}]]){
+  const project=await fs.mkdtemp(path.join(os.tmpdir(),'nextjobs-modelangelo-'+suffix+'-'));t.after(()=>fs.rm(project,{recursive:true,force:true}));
+  const file=path.join(project,'next-job','SPA','PostProcess','02-draft-modelangelo.json');await fs.mkdir(path.dirname(file),{recursive:true});await fs.writeFile(file,JSON.stringify(definition));
+  await nextJobRoot(root,project,{seed:true});const saved=JSON.parse(await fs.readFile(file));
+  if(suffix==='original'){
+   assert.deepEqual(saved.when,{field:'job.resolutionAngstrom',below:3.5});
+   await fs.writeFile(file,JSON.stringify(original));await nextJobRoot(root,project,{seed:true});assert.deepEqual(JSON.parse(await fs.readFile(file)),original);
+  }else assert.deepEqual(saved,definition);
+ }
 });
 test('existing project receives the Class3D mask starter once and preserves its removal',async t=>{
  const project=await fs.mkdtemp(path.join(os.tmpdir(),'nextjobs-classmask-'));t.after(()=>fs.rm(project,{recursive:true,force:true}));

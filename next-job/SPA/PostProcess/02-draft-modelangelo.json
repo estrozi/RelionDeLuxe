@@ -3,5 +3,9 @@
   "version": 1,
   "source": "relion.postprocess",
   "action": "draft",
-  "target": "modelangelo"
+  "target": "modelangelo",
+  "when": {
+    "field": "job.resolutionAngstrom",
+    "below": 3.5
+  }
 }

@@ -9,6 +9,7 @@ export function nextCondition(rule,context,depth=0){
  if(parts.some(p=>['__proto__','constructor','prototype'].includes(p)))return false;
  let value=context;for(const part of parts)value=value?.[part];
  if(Object.hasOwn(rule,'atMost'))return typeof value==='number'&&Number.isFinite(value)&&value>0&&value<=rule.atMost;
+ if(Object.hasOwn(rule,'below'))return typeof value==='number'&&Number.isFinite(value)&&value>0&&value<rule.below;
  if(Object.hasOwn(rule,'equals'))return value===rule.equals;
  if(rule.in)return Array.isArray(rule.in)&&rule.in.includes(value);
  if(Object.hasOwn(rule,'contains'))return String(value??'').includes(rule.contains);
