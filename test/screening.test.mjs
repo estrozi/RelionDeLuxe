@@ -6,7 +6,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
 import {spawnSync} from 'node:child_process';
-import {countScreeningImages,prepareScreening,saveScreening,copyScreenedFiles,selectedScreeningRows,validateScreening,ScreeningAdapter,screeningLayout,screeningSchema,screeningValues,SCREENING} from '../lib/screening.mjs';
+import {countScreeningImages,prepareScreening,savedScreeningCount,saveScreening,copyScreenedFiles,selectedScreeningRows,validateScreening,ScreeningAdapter,screeningLayout,screeningSchema,screeningValues,SCREENING} from '../lib/screening.mjs';
 import {NativeAdapter} from '../lib/native.mjs';
 import {syncConvergenceScroll} from '../public/convergence.js';
 import {previewPower,screeningPowerSummary,screeningPowerClass} from '../public/screening-power.js';
@@ -67,11 +67,24 @@ test('screening counts previews quickly and prepares only the selected thousand-
   assert.equal(await countScreeningImages(f.project,[f.source],f.source),1001);
   await fs.mkdir(path.join(f.project,'External/job001'),{recursive:true});
   const manifest=await prepareScreening(f.project,[f.source],'External/job001/',{...f.values,screening_batch:'2'});
+  assert.equal(manifest.collectionCount,1001);
+  await fs.rename(f.source,f.source+'-offline');
+  assert.deepEqual(await savedScreeningCount(f.project,'External/job001/'),{count:1001,screenedCount:1,batch:'2'});
+  await fs.rename(f.source+'-offline',f.source);
   assert.equal(manifest.rows.length,1);
   assert(manifest.rows[0].relative.endsWith('FoilHole_1001_Data_123.jpg'));
   await assert.rejects(fs.stat(path.join(f.project,'JPGs/External/job001/GridSquare/Data/FoilHole_001_Data_123.jpg')),/ENOENT/);
   await fs.mkdir(path.join(f.project,'External/job002'),{recursive:true});
   await assert.rejects(prepareScreening(f.project,[f.source],'External/job002/',{...f.values,screening_batch:'3'}),/outside the collection/);
+ }finally{await fs.rm(f.root,{recursive:true,force:true});}
+});
+test('older Screening manifests report saved rows without accessing the original collection',async()=>{
+ const f=await fixture();try{
+  const job='External/job003/';await fs.mkdir(path.join(f.project,job),{recursive:true});
+  await fs.writeFile(path.join(f.project,job,'screening.json'),JSON.stringify({values:{screening_batch:'2'},rows:[{index:0}]}));
+  await fs.rename(f.source,f.source+'-offline');
+  assert.deepEqual(await savedScreeningCount(f.project,job),{count:null,screenedCount:1,batch:'2'});
+  assert.deepEqual(await savedScreeningCount(f.project,'External/job004/'),{count:null,screenedCount:null});
  }finally{await fs.rm(f.root,{recursive:true,force:true});}
 });
 test('ambiguous full-size extensions require explicit selection',async()=>{
