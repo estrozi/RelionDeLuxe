@@ -1,6 +1,6 @@
 export const supportColor=id=>'hsl('+((Number(id)*137.508)%360)+' 90% 60%)';
 export function supportMenu(button,onSelect){
- const menu=document.createElement('div');menu.className='support-menu';menu.id=button.id+'-options';menu.role='listbox';menu.setAttribute('aria-label','Support element');menu.hidden=true;document.body.append(menu);
+ const menu=document.createElement('div');menu.className='support-menu';menu.id=button.id+'-options';menu.role='listbox';menu.setAttribute('aria-label','Selected support');menu.hidden=true;document.body.append(menu);
  button.type='button';button.classList.add('support-menu-trigger');button.setAttribute('aria-haspopup','listbox');button.setAttribute('aria-controls',menu.id);button.setAttribute('aria-expanded','false');
  let entries=[],selected='',focus=0;
  const paint=(node,entry)=>{
