@@ -974,7 +974,7 @@ if(!embeddedWorkspace)window.relionAddPinned=()=>idealPanel.addPinned();
  const workspace=document.querySelector('.workspace'),inspector=document.querySelector('.inspector');
  const grip=document.createElement('div');grip.className='inspector-resizer';grip.tabIndex=0;grip.setAttribute('role','separator');grip.setAttribute('aria-orientation','horizontal');grip.setAttribute('aria-label','Resize editor and inspector');grip.title='Drag to resize editor / inspector. Arrow keys adjust; double-click resets.';inspector.before(grip);
  let ratio=.65;try{ratio=Number(localStorage.getItem('relion-inspector-split'))||ratio;}catch{}
- const apply=()=>{ratio=Math.max(.25,Math.min(.8,ratio));workspace.style.setProperty('--editor-share',ratio+'fr');workspace.style.setProperty('--inspector-share',(1-ratio)+'fr');grip.setAttribute('aria-valuenow',Math.round(ratio*100));grip.setAttribute('aria-valuemin','25');grip.setAttribute('aria-valuemax','80');};
+ const apply=()=>{ratio=Math.max(.1,Math.min(.9,ratio));workspace.style.setProperty('--editor-share',ratio+'fr');workspace.style.setProperty('--inspector-share',(1-ratio)+'fr');grip.setAttribute('aria-valuenow',Math.round(ratio*100));grip.setAttribute('aria-valuemin','10');grip.setAttribute('aria-valuemax','90');};
  const save=()=>{try{localStorage.setItem('relion-inspector-split',ratio);}catch{}};apply();
  const size=()=>{if(!embeddedWorkspace&&innerWidth<=900){workspace.style.removeProperty('height');return;}workspace.style.height=Math.max(0,innerHeight-workspace.getBoundingClientRect().top)+'px';};
  window.addEventListener('resize',size);
