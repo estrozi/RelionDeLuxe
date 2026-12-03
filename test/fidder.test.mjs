@@ -12,6 +12,7 @@ import {parseStar} from '../lib/gallery.mjs';
 import {validInputProducer} from '../lib/inputs.mjs';
 import {nextJobInputs} from '../public/workspace-feed.js';
 import {fidderSchema} from '../lib/fidder.mjs';
+import {jobProgress} from '../lib/job-progress.mjs';
 const run=promisify(execFile),script=fileURLToPath(new URL('../scripts/fidder-runner.mjs',import.meta.url));
 const input='MotionCorr/job001/corrected_tilt_series.star',job='External/job002/';
 const shell='#!/bin/sh\n[ "$#" -eq 0 ] && exit 0\nmode="$1"; shift\nwhile [ "$#" -gt 0 ]; do case "$1" in --input-image) source="$2";; --output-mask|--output-image) target="$2";; esac; shift 2; done\n[ "$mode" = predict ] || [ "$mode" = erase ] || exit 1\ncp "$source" "$target"\n';
@@ -33,20 +34,30 @@ test('Fidder is STA External, requires a motion output and validates its thresho
 test('Fidder processes each regular, even and odd image and publishes compatible STAR outputs',async()=>{
  const {dir,fidder}=await fixture();try{
   const args=['--o',job,'--in_mics',input,'--probability_threshold','0.5','--read_roots',Buffer.from('[]').toString('base64url'),'--fidder_command',Buffer.from(JSON.stringify({command:fidder,prefix:[]})).toString('base64url')];
-  await run(process.execPath,[script,...args],{cwd:dir});
+  const {stdout}=await run(process.execPath,[script,...args],{cwd:dir});
+  assert.equal(jobProgress('Fidder',stdout).fraction,1);
   const global=parseStar(await fs.readFile(path.join(dir,job,'corrected_erased_tilt_series.star'),'utf8')).flatMap(b=>b.tables)[0];
   assert.equal(global.rows[0].rlnTomoTiltSeriesStarFile,job+'tilt_series/TS_01.star');
   const tilt=parseStar(await fs.readFile(path.join(dir,job,'tilt_series/TS_01.star'),'utf8')).flatMap(b=>b.tables)[0].rows[0];
   assert.equal(tilt.rlnTomoNominalStageTiltAngle,'-30');
   for(const [key,name]of [['rlnMicrographName','image.mrc'],['rlnMicrographNameEven','image_EVN.mrc'],['rlnMicrographNameOdd','image_ODD.mrc']]){
    assert.equal(tilt[key],job+'frames/'+name);
-   const original=path.join(dir,job,'frames',name),erased=path.join(dir,job,'frames',name.replace('.mrc','_erased.mrc'));
-   assert.equal(await fs.readFile(original,'utf8'),name);assert.equal((await fs.stat(original)).ino,(await fs.stat(erased)).ino);
+   const original=path.join(dir,job,'frames',name);
+   assert.equal(await fs.readFile(original,'utf8'),name);
   }
+  assert.deepEqual((await fs.readdir(path.join(dir,job,'frames'))).sort(),['image.mrc','image_EVN.mrc','image_ODD.mrc'].sort());
   assert.match(await fs.readFile(path.join(dir,job,'RELION_OUTPUT_NODES.star'),'utf8'),/TomogramGroupMetadata\.star\.relion/);
   await fs.access(path.join(dir,job,'RELION_JOB_EXIT_SUCCESS'));
   assert.deepEqual(await fs.readdir(path.join(dir,job,'.fidder-masks')),[]);
  }finally{await fs.rm(dir,{recursive:true,force:true});}
+});
+
+test('Fidder progress reads the latest completed image count',()=>{
+ const lines='Fidder 1/615: MotionCorr/job002/frames/TS_01_000_0_0.mrc\nFidder 2/615: MotionCorr/job002/frames/TS_01_000_0_0_EVN.mrc\nFidder 3/615: MotionCorr/job002/frames/TS_01_000_0_0_ODD.mrc\n';
+ assert.deepEqual(jobProgress('Fidder',lines),{fraction:3/615,label:'Fidder: 3 of 615 images (0%)'});
+ assert.equal(jobProgress('Fidder',lines+'Fidder 615/615: last.mrc\n').fraction,1);
+ assert.equal(jobProgress('Fidder','Fidder 616/615: invalid.mrc').fraction,null);
+ assert.equal(jobProgress('Fidder','Starting Fidder').fraction,null);
 });
 
 test('Fidder output is eligible wherever a corrected tilt-series output is accepted',()=>{
