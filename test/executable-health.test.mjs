@@ -17,3 +17,15 @@ test('probe runs without interactive input and caches results',async()=>{
  assert.equal((await executableProbe('fn_ctffind_exe',path.join(dir,'missing'))).status,'fail');
  }finally{await fs.rm(dir,{recursive:true,force:true});}
 });
+test('IMOD probe uses the selected IMOD_DIR and keeps cached results separate',async()=>{
+ const dir=await fs.mkdtemp(path.join(os.tmpdir(),'imod-health-'));
+ try{
+  const file=path.join(dir,'batchruntomo');
+  await fs.writeFile(file,'#!/bin/sh\nif [ -z "$IMOD_DIR" ]; then echo "IMOD_DIR is not defined!" >&2; exit 1; fi\necho "Usage: batchruntomo"\n',{mode:0o700});
+  const without=await executableProbe('fn_batchtomo_exe',file,{env:{...process.env,IMOD_DIR:''}});
+  assert.equal(without.status,'fail');assert.match(without.detail,/IMOD_DIR is not defined/);
+  const withDir=await executableProbe('fn_batchtomo_exe',file,{env:{...process.env,IMOD_DIR:'/custom/IMOD'}});
+  assert.equal(withDir.status,'pass');
+  assert.equal((await executableProbe('fn_batchtomo_exe',file,{env:{...process.env,IMOD_DIR:'/custom/IMOD'}})).status,'pass');
+ }finally{await fs.rm(dir,{recursive:true,force:true});}
+});

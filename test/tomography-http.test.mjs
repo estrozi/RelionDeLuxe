@@ -23,6 +23,14 @@ for(const demo of [true,false])test('STA HTTP startup, assets and '+(demo?'demo 
   assert.equal(config.executionKeys.includes('imod_dir'),!process.env.IMOD_DIR);
   assert.equal(config.executionDefaults.fn_batchtomo_exe,'/programs/x86_64-linux/imod/5.2.17b/imod_5.2.17/bin/batchruntomo');
   if(!process.env.IMOD_DIR){assert.equal(config.executionDefaults.imod_dir,'/programs/x86_64-linux/imod/5.2.17b/IMOD');const saved=await post('project-defaults',{values:{imod_dir:'/custom/IMOD',fn_batchtomo_exe:''}});assert.equal(saved.values.imod_dir,'/custom/IMOD');assert.equal((await get('/api/config')).executionDefaults.imod_dir,'/custom/IMOD');}
+  if(demo&&!process.env.IMOD_DIR){
+   const executable=path.join(dir,'batchruntomo');
+   await fs.writeFile(executable,'#!/bin/sh\nif [ -z "$IMOD_DIR" ]; then echo "IMOD_DIR is not defined!" >&2; exit 1; fi\necho "Usage: batchruntomo"\n',{mode:0o700});
+   const query=new URLSearchParams({key:'fn_batchtomo_exe',value:executable});
+   assert.equal((await get('/api/executable-health?'+query)).status,'pass');
+   query.set('imod_dir','');assert.equal((await get('/api/executable-health?'+query)).status,'fail');
+   query.set('imod_dir','/edited/IMOD');assert.equal((await get('/api/executable-health?'+query)).status,'pass');
+  }
   for(const file of ['app.js','template-resources.js','job-ports.js'])assert.match((await fetch(origin+'/'+file)).headers.get('content-type'),/javascript/);
   if(!demo){
    await post('project-defaults',{values:{globalNcpus:'4',globalNgpus:'1',gpu_ids:'',do_queue:'No',fn_ctffind_exe:'',fn_motioncor2_exe:'',fn_resmap:''}});
