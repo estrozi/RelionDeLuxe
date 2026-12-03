@@ -589,6 +589,7 @@ function updateNextJobPrompt(){
    const button=el('button',undefined,'next-job-button');
    button.type='button';
    const icons=el('span',undefined,'next-job-icons');
+   if(source.type===15&&d.file==='90-trio-refine.json')icons.classList.add('composed-next-job-icons');
    for(const [i,name]of (d.iconNames||['External']).entries()){
     if(i)icons.append(el('span','→','next-job-chain-arrow'));
     const icon=jobTypeIcon(name);icon.title=name;icons.append(icon);

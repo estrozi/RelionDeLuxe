@@ -626,6 +626,7 @@ html.embedded-workspace body{
 .next-job-button:hover:not(:disabled){background:color-mix(in srgb,var(--accent) 12%,transparent)}
 .next-job-button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 .next-job-icons{display:flex;align-items:center;gap:3px}
+.next-job-icons.composed-next-job-icons{border:1px solid var(--accent);border-radius:5px;padding:1px 3px}
 .next-job-button .job-type-icon{width:38px;min-height:30px;color:var(--accent)}
 .next-job-button .job-type-icon svg{width:27px;height:27px}
 .next-job-button .job-type-icon svg[viewBox="0 0 64 32"]{width:38px}

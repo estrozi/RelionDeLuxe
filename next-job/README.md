@@ -69,6 +69,6 @@ Auto-picking jobs and `action: "continue-with-mask"` for eligible Mask creation
 jobs. These retain their original eligibility checks and continue existing jobs;
 they do not create new job numbers. Other simple buttons use `action: "draft"`.
 
-Numeric `atMost` conditions compare finite positive numbers, e.g. `job.resolutionAngstrom` at 3 Å or better.
+Numeric `atMost` conditions include the threshold; `below` requires a strictly smaller finite positive value. For example, `{"field":"job.resolutionAngstrom","below":3.5}` suggests a job only when the measured resolution is better than 3.5 Å.
 
 `context.hasCompleted3DJob` is true if any 3D initial reference, 3D classification, or 3D auto-refine job in the project has succeeded. Use `{"field":"context.hasCompleted3DJob","equals":true}`.
