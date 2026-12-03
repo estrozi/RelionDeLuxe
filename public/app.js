@@ -56,6 +56,7 @@ import {classificationAlignmentGpu} from './classification-gpu.js';
 import {drawConvergence,classColor} from './convergence.js';
 import {iterationLogParts} from './iteration-links.js';
 import {isMapNode,mapViewerURL,downloadMap} from './map-links.js';
+import {initialScreeningType} from './initial-screening.js';
 import {downloadableOutput,downloadNode} from './node-download.js';
 import {alignmentMethods,selectAlignmentMethod,showAlignmentField,topazModes,selectTopazMode,pickingTabEnabled,showTopazMode,importMethods,selectImportMethod,showImportField,localResolutionMethods,selectLocalResolutionMethod,pickingMethodsFor,selectPickingMethod,isContinuation,showPickingField} from './auto-picking-controls.js';
 import {mountIdealPipeline} from './ideal-pipeline.js';
@@ -915,7 +916,8 @@ async function start(){try{config=await api('config');syncExecutionMode();if(con
  const latest=new Map();for(const job of newest)if(!latest.has(job.type)&&config.layout.some(l=>l.id===job.type))latest.set(job.type,job);
  failures=[];for(const [t,job] of latest){try{const data=await api('job?name='+encodeURIComponent(job.name));savedJobDefaults.set(t,{...data.values});}catch(e){failures.push(job.name);}}
  let previous;if(config.initialized&&state.jobs.length)try{previous=JSON.parse(localStorage.getItem(selectionKey())||'null');}catch{}
- type=config.layout.some(l=>l.id===previous?.type)?previous.type:(newest.find(j=>config.layout.some(l=>l.id===j.type))?.type??(config.layout.find(l=>l.name===(config.mode==='tomo'?'Import tilt series':'Import'))||config.layout[0]).id);
+ const initialScreening=await initialScreeningType(config,state.jobs,api);
+ type=config.layout.some(l=>l.id===previous?.type)?previous.type:(newest.find(j=>config.layout.some(l=>l.id===j.type))?.type??initialScreening??(config.layout.find(l=>l.name===(config.mode==='tomo'?'Import tilt series':'Import'))||config.layout[0]).id);
  values=newDefaults(type);
  if(previous?.job&&state.jobs.some(j=>j.name===previous.job&&j.type===type))await selectJob(previous.job);
  else renderEditor();
