@@ -1,4 +1,9 @@
 export function switchedTab(previous,next){return previous&&previous.type===next.type?previous.tab:null;}
+export function draftEditorShare(editorHeight,parametersHeight,contentHeight,panelHeight){
+ if(![editorHeight,parametersHeight,contentHeight,panelHeight].every(Number.isFinite)||panelHeight<=0)return null;
+ const needed=editorHeight-parametersHeight+contentHeight+8;
+ return Math.max(.1,Math.min(.9,needed/panelHeight));
+}
 // Repeated highlight/refresh messages must not repeat connector navigation.
 export function connectionNavigation(){
  let consumed;
@@ -17,7 +22,7 @@ export function centerPipelineRow(row){
 }
 export function createWorkspaceFeed({root,footer,onActivate,onNew,onBusy,onChanged}) {
  const feed=document.createElement('div');feed.className='workspace-feed';feed.setAttribute('aria-label','Job workspaces');root.before(feed);root.classList.add('feed-controller');feed.after(footer);
- const entries=new Map();let lastFocused=null;let active,sequence=0,fresh=false,paused=false,latestDefaults=null,latestConnection=null,order=[];
+ const entries=new Map();let lastFocused=null;let active,sequence=0,fresh=false,initialSync=true,paused=false,latestDefaults=null,latestConnection=null,order=[];
  let startupReveal=null;
  const cancelStartupReveal=()=>{startupReveal=null;};
  for(const event of ['pointerdown','wheel','keydown'])window.addEventListener(event,cancelStartupReveal,{capture:true,passive:true});
@@ -49,11 +54,11 @@ export function createWorkspaceFeed({root,footer,onActivate,onNew,onBusy,onChang
   sorted.forEach((e,i)=>{if(feed.children[i]!==e.element)feed.insertBefore(e.element,feed.children[i]||null);});
  }
  function mount(e){if(e.frame)return;const frame=document.createElement('iframe');frame.title=(e.seed.selected||e.seed.title+' · new job')+' workspace';frame.src='/?workspace='+e.id;frame.name=e.id;frame.className='job-workspace';e.frame=frame;e.element.replaceChildren(frame);}
- function create(seed){const id='workspace-'+(++sequence),element=document.createElement('section');element.className='workspace-entry';element.dataset.entry=id;const e={id,element,frame:null,seed:structuredClone(seed),visible:false};entries.set(id,e);const heading=document.createElement('h2');heading.textContent=seed.selected||seed.title;const button=document.createElement('button');button.textContent='Open workspace';button.onclick=()=>{discardDrafts();focus(e,true,true);};element.append(heading,button);feed.append(element);observer.observe(element);return e;}
+ function create(seed,freshItem=false){const id='workspace-'+(++sequence),element=document.createElement('section');element.className='workspace-entry';element.dataset.entry=id;const e={id,element,frame:null,seed:structuredClone(seed),freshItem,visible:false};entries.set(id,e);const heading=document.createElement('h2');heading.textContent=seed.selected||seed.title;const button=document.createElement('button');button.textContent='Open workspace';button.onclick=()=>{discardDrafts();focus(e,true,true);};element.append(heading,button);feed.append(element);observer.observe(element);return e;}
  function focus(e,scroll=true,centerRow=false){if(e!==active){const previous=active?(api(active)?.snapshot()||active.seed):lastFocused;if(previous){e.seed.tab=switchedTab(previous,e.seed);if(api(e)?.selectTab)api(e).selectTab(e.seed.tab);else e.pendingTab=true;}}active=e;mount(e);lastFocused=api(e)?.snapshot()||e.seed;for(const p of entries.values()){p.element.classList.toggle('active-workspace',p===e);api(p)?.active?.(p===e);}onActivate(api(e)?.snapshot()||e.seed,!scroll,centerRow);if(scroll)feed.scrollTo({top:e.element.offsetTop,behavior:!e.seed.selected||matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});}
  function open(seed){let e=seed.selected?[...entries.values()].find(x=>x.seed.selected===seed.selected):(!fresh&&active&&!active.seed.selected?active:null);fresh=false;
   if(seed.selected)discardDrafts();else discardDrafts(e);
-  if(!e)e=create(seed);else if(!e.frame&&!seed.needsLoad)e.seed=structuredClone(seed);
+  if(!e)e=create(seed,!seed.selected);else if(!e.frame&&!seed.needsLoad)e.seed=structuredClone(seed);
   arrange();if(e!==active)focus(e);return e;
  }
  function sync(jobs){
@@ -62,10 +67,11 @@ export function createWorkspaceFeed({root,footer,onActivate,onNew,onBusy,onChang
   order=jobs.map(j=>j.name);const names=new Set(order);
   for(const e of entries.values())if(e.seed.selected){if(names.has(e.seed.selected))e.awaitingRegistration=false;else if(!e.awaitingRegistration)remove(e);}
   const present=new Set([...entries.values()].map(e=>e.seed.selected));
-  for(const job of jobs)if(!present.has(job.name))create({type:job.type,selected:job.name,title:job.title||job.name,values:{},needsLoad:true});
+  for(const job of jobs)if(!present.has(job.name))create({type:job.type,selected:job.name,title:job.title||job.name,values:{},needsLoad:true},!initialSync);
+  initialSync=false;
   arrange();if(anchor?.isConnected){const target=anchor.offsetTop-offset;if(Math.abs(feed.scrollTop-target)>.5)feed.scrollTop=target;}
  }
- window.relionFeedSeed=id=>entries.has(id)?structuredClone(entries.get(id).seed):null;
+ window.relionFeedSeed=id=>entries.has(id)?{...structuredClone(entries.get(id).seed),freshFeedItem:entries.get(id).freshItem}:null;
  window.relionFeedReady=id=>{const e=entries.get(id);if(!e)return;e.maskReady?.();if(e.pendingTab){api(e)?.selectTab?.(e.seed.tab);e.pendingTab=false;}api(e)?.theme(theme());if(latestDefaults)api(e)?.defaults(...latestDefaults);api(e)?.visibility(e.visible&&!paused);api(e)?.active?.(e===active);if(e===active){onActivate(api(e).snapshot());api(e)?.connection(latestConnection);}if(startupReveal===e)revealStartup(e,true);};
  window.relionFeedActivate=(id,reason)=>{if(reason==='pointerdown'||reason==='input')startupReveal=null;const e=entries.get(id);if(e){if(e.seed.selected)discardDrafts();focus(e,false,reason!=='input');}};
  window.relionFeedChanged=(id,snapshot)=>{const e=entries.get(id);if(!e)return;if(!e.seed.selected&&snapshot.selected)e.awaitingRegistration=true;e.seed=structuredClone(snapshot);if(snapshot.selected)for(const other of entries.values())if(other!==e&&other.seed.selected===snapshot.selected)remove(other);e.frame.title=(snapshot.selected||snapshot.title+' · new job')+' workspace';arrange();if(e===active)onActivate(snapshot);onChanged();};

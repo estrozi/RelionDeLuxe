@@ -9,7 +9,7 @@ import {classSelectionDefaults} from './subset-defaults.js';
 import {sortInputCandidates,candidateJobType,referenceResolution,referenceSamplingDefault,referenceGreyscaleDefault} from './input-sort.js';
 import {draftJob,DRAFT_JOB} from './draft-job.js';
 import {attachCliCompletion} from './cli-completion.js';
-import {motionSplitDefault,canContinueAutopick,connectionNavigation,nextJobSource,suggestedNextJob,nextJobInputs,createWorkspaceFeed,comparePipelineJobs,centerPipelineRow} from './workspace-feed.js';
+import {motionSplitDefault,canContinueAutopick,connectionNavigation,nextJobSource,suggestedNextJob,nextJobInputs,createWorkspaceFeed,comparePipelineJobs,centerPipelineRow,draftEditorShare} from './workspace-feed.js';
 const workspaceId=new URLSearchParams(location.search).get('workspace');
 const pinnedId=new URLSearchParams(location.search).get('pin');
 let treeFrame=null,treeMode=false;
@@ -924,6 +924,7 @@ async function start(){try{config=await api('config');syncExecutionMode();if(con
 
  }
  await update();renderInspector();applyMaskDefault();
+ fitNewFeedEditor(!!seed?.freshFeedItem);
  if(failures.length)notify('Could not load previous defaults from: '+failures.join(', '),true);
  enforceSetupGate();
  workspaceReady=true;
@@ -970,12 +971,21 @@ const idealPanel=mountIdealPipeline({api,modal,el,notify,task,getConfig:()=>conf
 if(!embeddedWorkspace)window.relionAddPinned=()=>idealPanel.addPinned();
 
 // Resize the central editor/inspector split without replacing log contents.
+let fitNewFeedEditor=()=>{};
 {
  const workspace=document.querySelector('.workspace'),inspector=document.querySelector('.inspector');
  const grip=document.createElement('div');grip.className='inspector-resizer';grip.tabIndex=0;grip.setAttribute('role','separator');grip.setAttribute('aria-orientation','horizontal');grip.setAttribute('aria-label','Resize editor and inspector');grip.title='Drag to resize editor / inspector. Arrow keys adjust; double-click resets.';inspector.before(grip);
  let ratio=.65;try{ratio=Number(localStorage.getItem('relion-inspector-split'))||ratio;}catch{}
  const apply=()=>{ratio=Math.max(.1,Math.min(.9,ratio));workspace.style.setProperty('--editor-share',ratio+'fr');workspace.style.setProperty('--inspector-share',(1-ratio)+'fr');grip.setAttribute('aria-valuenow',Math.round(ratio*100));grip.setAttribute('aria-valuemin','10');grip.setAttribute('aria-valuemax','90');};
  const save=()=>{try{localStorage.setItem('relion-inspector-split',ratio);}catch{}};apply();
+ fitNewFeedEditor=freshItem=>{
+  if(!embeddedWorkspace||!freshItem||pinnedId)return;
+  requestAnimationFrame(()=>{
+   const editor=workspace.querySelector('.editor'),parameters=$('#parameters');
+   const share=draftEditorShare(editor.getBoundingClientRect().height,parameters.clientHeight,parameters.scrollHeight,editor.getBoundingClientRect().height+inspector.getBoundingClientRect().height);
+   if(share!==null){ratio=share;apply();}
+  });
+ };
  const size=()=>{if(!embeddedWorkspace&&innerWidth<=900){workspace.style.removeProperty('height');return;}workspace.style.height=Math.max(0,innerHeight-workspace.getBoundingClientRect().top)+'px';};
  window.addEventListener('resize',size);
  for(const selector of ['.topbar','.projectbar']){const bar=document.querySelector(selector);if(bar)new ResizeObserver(size).observe(bar);}
