@@ -67,6 +67,12 @@ export RELIONDELUXE_NODE=/absolute/path/to/node
 sh scripts/start.sh --project /absolute/path/to/project
 ```
 
+## Optional Fidder for STA
+
+The STA **Fidder** job erases gold fiducials after Motion correction. Install [teamtomo/fidder](https://github.com/teamtomo/fidder) in an environment visible to the RelionDeLuxe server. For an existing RELION Conda installation, you can add `fidder` to the pip dependencies in RELION's `relion/environment.yml` and recreate/update that environment using your installation's normal setup procedure. Alternatively, activate that environment and run `pip install fidder` there. Verify that `fidder` (or `python.fidder`) exits successfully when invoked without arguments.
+
+If the server does not have the command on PATH, RelionDeLuxe tries `conda run` in `relion-5.1` for Fidder only. Set `RELIONDELUXE_FIDDER_CONDA_ENV` to a different environment name, or `RELIONDELUXE_FIDDER` to an executable path. The probe must exit with status 0 before the job is enabled; restart the server after installing it. Fidder downloads its model weights on first use, so ensure the cache has been populated before running on a network-restricted compute node. The image outputs are written under an External job, and the original motion-corrected data is left untouched.
+
 ## Optional modern cryoCARE setup
 
 For a compatible local RELION Python installation, the builder supports `--replace_cryocare`, `--conda-executable /path/to/conda`, and `--relion-conda-env relion-5.1`. This installs an environment, wrappers and activation hooks; it is not needed for ordinary SPA use. Review `scripts/setup_cryocare.py` before changing a shared scientific environment. Denoise tomograms is disabled when the application detects SBGrid RELION.

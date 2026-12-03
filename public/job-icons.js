@@ -3,6 +3,7 @@ export const jobIcons={
   "Screening": "<svg viewBox=\"0 0 24 24\"><circle cx=\"11\" cy=\"11\" r=\"8\"/><path d=\"m21 21-4.3-4.3\"/></svg>",
   "Import": "<svg viewBox=\"0 0 24 24\"><path d=\"M3 9V5a2 2 0 0 1 2-2h5l2 3h7a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-2M2 13h10m-4-4 4 4-4 4\"/></svg>",
   "Motion correction": "<svg viewBox=\"0 0 40 32\"><g opacity=\".18\" transform=\"translate(-10 0)\"><circle cx=\"24\" cy=\"5\" r=\"3\" fill=\"currentColor\"/><path d=\"m19 12 7 3 7-7M19 12l-6 0-3 8m10-6-4 9-8-2m10-1 7 4 3 6\"/></g><g opacity=\".4\" transform=\"translate(-5 0)\"><circle cx=\"24\" cy=\"5\" r=\"3\" fill=\"currentColor\"/><path d=\"m19 12 7 3 7-7M19 12l-6 0-3 8m10-6-4 9-8-2m10-1 7 4 3 6\"/></g><circle cx=\"24\" cy=\"5\" r=\"3\" fill=\"currentColor\"/><path d=\"m19 12 7 3 7-7M19 12l-6 0-3 8m10-6-4 9-8-2m10-1 7 4 3 6\"/></svg>",
+  "Fidder": "<svg viewBox=\"0 0 24 24\"><rect x=\"3\" y=\"3\" width=\"18\" height=\"18\" rx=\"2\"/><circle cx=\"9\" cy=\"10\" r=\"2\"/><path d=\"m5 19 14-14m-8 9 2 2m4-6 2 2\"/></svg>",
   "CTF estimation": "<svg viewBox=\"0 0 40 32\"><path d=\"M3 2v27m0-11h35\" opacity=\".5\"/><path d=\"M3 5C9 5 9 28 15 27S21 9 26 11 31 25 38 16\"/></svg>",
   "Manual picking": "<svg viewBox=\"0 0 24 24\"><path d=\"m4 3 7.07 17 2.51-6.42L20 11.07 4 3Z\"/></svg>",
   "Auto-picking": "<svg viewBox=\"0 0 24 24\"><path d=\"m4 3 7.07 17 2.51-6.42L20 11.07 4 3Z\"/></svg><small>auto</small>",

@@ -121,6 +121,10 @@ export function suggestedNextJob(job,values,layout,mode='spa'){
 // The explicit next-step action takes its class input from that job, not a
 // previous Subset selection draft or an asynchronously refreshed node index.
 export function nextJobInputs(source,target,jobs=[],layout=[],sourceValues={}){
+ if(target?.name==='Fidder'){
+  const file=(source?.outputs||[]).find(f=>/(?:^|\/)corrected_tilt_series\.star$/i.test(f));
+  return file?{in_tiltseries:file}:{};
+ }
  if(target?.name==='Reconstruct tomograms'&&source){
   const sourceType=layout.find(l=>l.id===source.type)?.name;
   if(sourceType==='Align tilt-series'||Number(source.type)===55){
@@ -134,7 +138,7 @@ export function nextJobInputs(source,target,jobs=[],layout=[],sourceValues={}){
  }
 
  if(target?.name==='Exclude tilt-images'){
-  if(![50,1,2,55,57].includes(Number(source?.type)))return {};
+  if(![50,1,2,55,57,1004].includes(Number(source?.type)))return {};
   const file=(source.outputs||[]).find(f=>/(?:^|[/_])tilt_series(?:_[^/]*)?\.star$/i.test(f));
   return file?{in_tiltseries:file}:{};
  }
