@@ -158,7 +158,7 @@ const decorateState=async state=>{
  if(demo){state.availableJobTypes=await availableJobTypes(project,readRoots,state,layout,catalog,{demo:true});return state;}
  state=await completionMarkers(project,state);
  if(tomo)state.denoiseSplitDisabledReason=await denoiseAvailability(project,readRoots,state,layout);
- state.executableHealth=await executableHealth(await projectDefaults.read(),tomo,{cwd:project});
+ state.executableHealth=await executableHealth(await projectDefaults.read(),tomo,{cwd:project,env:native.env});
  state=await enrichJobInfo({...state,scheduler:await schedulerStatus(project).catch(()=>null)});
  state=await enrichProgress(state);
  if(!readonly&&!demo)state=await enrichAlignmentSummary(state);
@@ -658,7 +658,15 @@ const server=http.createServer(async(req,res)=>{
    if(url.pathname==='/api/picking-filter-backups'){const job=url.searchParams.get('job');await pickingContext(job);return json(res,200,await particleBackups(project,job));}
    if(url.pathname==='/api/picking-micrograph-statistics'){const job=url.searchParams.get('job'),context=await pickingContext(job,url.searchParams.get('readonly')==='1'),index=Number(url.searchParams.get('index'));if(!Number.isInteger(index)||!context.mics[index])throw Error('Invalid micrograph');return json(res,200,await micrographStatistics(project,readRoots,context.mics[index]));}
    if(url.pathname==='/api/picking-statistics'){const job=url.searchParams.get('job'),context=await pickingContext(job);return json(res,200,await workerParticleStatistics(project,readRoots,job,context,Number(url.searchParams.get('index')),url.searchParams.get('diameter')));}
-   if(url.pathname==='/api/executable-health')return json(res,200,await executableProbe(url.searchParams.get('key'),url.searchParams.get('value')||'',{cwd:project,force:url.searchParams.get('retry')==='1'}));
+   if(url.pathname==='/api/executable-health'){
+    const key=url.searchParams.get('key'),env={...native.env};
+    if(key==='fn_batchtomo_exe'&&needsImodDir&&url.searchParams.has('imod_dir')){
+     const imodDir=url.searchParams.get('imod_dir');
+     if(imodDir.length>16384)throw Error('Invalid IMOD_DIR');
+     env.IMOD_DIR=imodDir;
+    }
+    return json(res,200,await executableProbe(key,url.searchParams.get('value')||'',{cwd:project,env,force:url.searchParams.get('retry')==='1'}));
+   }
    if(url.pathname==='/api/screening-count'){
     if(req.method!=='GET')return json(res,405,{error:'Method not allowed'});
     const job=url.searchParams.get('job');
