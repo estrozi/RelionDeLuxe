@@ -37,24 +37,23 @@ try{
    const original=tilt[key];if(original===undefined||['?','.','','None','none','-'].includes(original))continue;
    if(original!==source+'frames/'+path.posix.basename(original)||!/^[-\w.]+\.mrc$/i.test(path.posix.basename(original)))throw Error('Unexpected Motion correction image: '+original);
    const basename=path.posix.basename(original),target=frames+basename;
-   const erased=frames+basename.replace(/\.mrc$/i,'_erased.mrc');
-   if(!images.has(original))images.set(original,{original,target,erased});
+   if(!images.has(original))images.set(original,{original,target});
    tilt[key]=target;
   }
   row.rlnTomoTiltSeriesStarFile=folder+name;series.push({name,data,index});
  }
  if(!images.size)throw Error('No motion-corrected images found.');
- const destinations=new Set();for(const image of images.values())for(const file of [image.target,image.erased]){if(destinations.has(file))throw Error('Image output filename collision: '+file);destinations.add(file);}
+ const destinations=new Set();for(const image of images.values()){if(destinations.has(image.target))throw Error('Image output filename collision: '+image.target);destinations.add(image.target);}
  let done=0;
  for(const image of images.values()){
   await abort();const sourceFile=await readablePath(project,roots,image.original);
-  const mask=masks+String(done).padStart(6,'0')+'.mrc',temporary=image.erased+'.partial.mrc';
+  const mask=masks+String(done).padStart(6,'0')+'.mrc',temporary=image.target+'.partial.mrc';
   try{
    await run(command.command,[...command.prefix,'predict','--input-image',sourceFile,'--probability-threshold',String(threshold),'--output-mask',mask],{cwd:project,maxBuffer:8*1024*1024});
    await abort();
    await run(command.command,[...command.prefix,'erase','--input-image',sourceFile,'--input-mask',mask,'--output-image',temporary],{cwd:project,maxBuffer:8*1024*1024});
    if(!(await fs.stat(temporary)).size)throw Error('Fidder produced an empty image: '+image.original);
-   await fs.rename(temporary,image.erased);await fs.rm(image.target,{force:true});await fs.link(image.erased,image.target);
+   await fs.rename(temporary,image.target);
    console.log(`Fidder ${++done}/${images.size}: ${image.original}`);
   }finally{await fs.rm(mask,{force:true});await fs.rm(temporary,{force:true});}
  }
