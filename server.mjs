@@ -48,7 +48,7 @@ import {sequentialDefaults} from './lib/sequential-defaults.mjs';
 import {motionGainReference} from './lib/motion-gain.mjs';
 import {workstationDefaults,pickingGpu,polishingTrainingResources} from './public/workstation-defaults.js';
 import {exoticStarInputs} from './lib/inputs.mjs';
-import {SCREENING,ScreeningAdapter,screeningSchema,screeningLayout,screeningManifest,saveScreening,localPath,countScreeningImages} from './lib/screening.mjs';
+import {SCREENING,ScreeningAdapter,screeningSchema,screeningLayout,screeningManifest,savedScreeningCount,saveScreening,localPath,countScreeningImages} from './lib/screening.mjs';
 import {convergence} from './lib/convergence.mjs';
 import {significantSamples} from './lib/significant-samples.mjs';
 import {autopickManualSettings} from './lib/browser-picker.mjs';
@@ -658,7 +658,12 @@ const server=http.createServer(async(req,res)=>{
    if(url.pathname==='/api/picking-micrograph-statistics'){const job=url.searchParams.get('job'),context=await pickingContext(job,url.searchParams.get('readonly')==='1'),index=Number(url.searchParams.get('index'));if(!Number.isInteger(index)||!context.mics[index])throw Error('Invalid micrograph');return json(res,200,await micrographStatistics(project,readRoots,context.mics[index]));}
    if(url.pathname==='/api/picking-statistics'){const job=url.searchParams.get('job'),context=await pickingContext(job);return json(res,200,await workerParticleStatistics(project,readRoots,job,context,Number(url.searchParams.get('index')),url.searchParams.get('diameter')));}
    if(url.pathname==='/api/executable-health')return json(res,200,await executableProbe(url.searchParams.get('key'),url.searchParams.get('value')||'',{cwd:project,force:url.searchParams.get('retry')==='1'}));
-   if(url.pathname==='/api/screening-count'){if(req.method!=='GET')return json(res,405,{error:'Method not allowed'});return json(res,200,{count:await countScreeningImages(project,readRoots,url.searchParams.get('path'))});}
+   if(url.pathname==='/api/screening-count'){
+    if(req.method!=='GET')return json(res,405,{error:'Method not allowed'});
+    const job=url.searchParams.get('job');
+    if(job){const current=await currentJob(job);if(current.type!==SCREENING)throw Error('Select a Screening job.');return json(res,200,await savedScreeningCount(project,job));}
+    return json(res,200,{count:await countScreeningImages(project,readRoots,url.searchParams.get('path'))});
+   }
    if(url.pathname==='/api/config')return json(res,200,{screeningReadRoot,nextJobs:await loadNextDefinitions(await nextJobRoot(ROOT,project,{seed:!demo&&!readonly&&await hasProject()}),tomo?'tomo':'spa',layout,catalog),version:releaseVersion,relionVersions,executionDefaults:await projectDefaults.read(),executionRevision:await projectDefaults.revision(),executionKeys,cluster,submissionScripts,detectedResources,denoiseDisabledReason,mode:tomo?'tomo':'spa',demo,readonly,debug,project:demo?(tomo?'STA tutorial · demonstration':'SPA tutorial · demonstration'):project,catalog,layout,provenance,initialized:await hasProject()});
    if(url.pathname==='/api/convergence'){const job=await currentJob(url.searchParams.get('job'));const name=layout.find(l=>l.id===job.type)?.name;if(!['2D classification','3D classification','3D auto-refine'].includes(name))throw Error('Select a classification or 3D auto-refine job.');return json(res,200,await convergence(project,readRoots,job.name,name==='2D classification'?'2d':name==='3D auto-refine'?'refine3d':'3d'));}
    if(url.pathname==='/api/significant-samples'){const job=await currentJob(url.searchParams.get('job'));const name=layout.find(l=>l.id===job.type)?.name;if(!['3D classification','3D auto-refine'].includes(name))throw Error('Select a 3D classification or 3D auto-refine job.');return json(res,200,demo?{iterations:[],peak:null,warnings:[]}:await significantSamples(project,readRoots,job.name));}

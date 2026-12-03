@@ -226,17 +226,22 @@ function submissionChoices(input){
 let screeningCountSerial=0,screeningCountTimer;
 function refreshScreeningCount(){
  clearTimeout(screeningCountTimer);const serial=++screeningCountSerial;
- const input=$('#f-collection_path'),select=$('#f-screening_batch'),row=select?.closest('.field'),source=input?.value.trim();
+ const input=$('#f-collection_path'),select=$('#f-screening_batch'),row=select?.closest('.field'),source=input?.value.trim(),job=current();
  if(!input||!select||!row)return;
  let note=$('#screening-count');if(!note){note=el('small',undefined,'screening-count');note.id='screening-count';note.setAttribute('role','status');input.closest('.field').append(note);}
  row.hidden=true;
- if(!source){note.textContent='';return;}
- note.textContent='Counting screening images…';
+ if(!job&&!source){note.textContent='';return;}
+ note.textContent=job?'Reading saved screening count…':'Counting screening images…';
  screeningCountTimer=setTimeout(async()=>{
   try{
-   const {count}=await api('screening-count?'+new URLSearchParams({path:source}));
-   if(serial!==screeningCountSerial||input.value.trim()!==source||currentLayout().name!=='Screening')return;
-   note.textContent=count.toLocaleString()+' screening image'+(count===1?'':'s')+' found.';
+   const result=await api('screening-count?'+new URLSearchParams(job?{job:job.name}:{path:source}));
+   if(serial!==screeningCountSerial||currentLayout().name!=='Screening'||current()?.name!==job?.name||(!job&&input.value.trim()!==source))return;
+   const {count,screenedCount}=result;
+   if(job&&count===null){
+    note.textContent=screenedCount===null?'Saved image count is not available yet.':'Screened '+screenedCount.toLocaleString()+' image'+(screenedCount===1?'':'s')+'; full collection count was not saved for this job.';
+    select.replaceChildren();const option=el('option',values.screening_batch==='all'?'All images':'Batch '+values.screening_batch);option.value=values.screening_batch;select.append(option);select.value=values.screening_batch;row.hidden=false;return;
+   }
+   note.textContent=count.toLocaleString()+' screening image'+(count===1?'':'s')+(job?' recorded.':' found.');
    select.replaceChildren();const add=(value,label)=>{const option=el('option',label);option.value=value;select.append(option);};
    add('all','All images ('+count.toLocaleString()+')');
    if(count>5000)for(let batch=1;batch<=Math.ceil(count/1000);batch++){
@@ -244,11 +249,12 @@ function refreshScreeningCount(){
     add(String(batch),'Batch '+batch+' ('+first.toLocaleString()+' – '+last.toLocaleString()+')');
    }
    if(![...select.options].some(option=>option.value===values.screening_batch)){
-    values.screening_batch='all';drafts.set(type,{...values});
+    if(job){add(values.screening_batch,'Batch '+values.screening_batch+' (saved selection)');}
+    else{values.screening_batch='all';drafts.set(type,{...values});}
    }
-   select.value=values.screening_batch;row.hidden=count<=5000;
-  }catch(e){if(serial===screeningCountSerial&&input.value.trim()===source){note.textContent='Could not count images: '+e.message;row.hidden=true;}}
- },250);
+   select.value=values.screening_batch;row.hidden=count<=5000&&values.screening_batch==='all';
+  }catch(e){if(serial===screeningCountSerial&&current()?.name===job?.name&&input.value.trim()===source){note.textContent=job?'Could not read saved count: '+e.message:'Could not count images: '+e.message;row.hidden=true;}}
+ },job?0:250);
 }
 function newDefaults(t){const l=config.layout.find(x=>x.id===t),schema=config.catalog.find(s=>s.id===t);const defaults={...Object.fromEntries(schema.options.map(f=>[f.key,f.default])),...l.overrides,...(savedJobDefaults.get(t)||{})};if(['Import','Import tilt series'].includes(l.name))defaults.angpix='';if(l.name==='Import tilt series')defaults.dose_rate='';if(l.name==='Motion correction'&&schema.options.some(f=>f.key==='dose_per_frame'))defaults.dose_per_frame='';if('fn_cont' in defaults)defaults.fn_cont='';if('continue_manual' in defaults)defaults.continue_manual='No';if(l.name==='Screening'&&config.screeningReadRoot)defaults.collection_path=config.screeningReadRoot;alignmentCpuDefault(l,defaults,config.executionDefaults,config.cluster);return classSelectionDefaults(l,schema,{...defaults,...workstationDefaults(l,schema,defaults,config.executionDefaults||{})});}
 function applyWorkstation(t,v){Object.assign(v,workstationDefaults(config.layout.find(l=>l.id===t),config.catalog.find(s=>s.id===t),v,config.executionDefaults||{}));}
