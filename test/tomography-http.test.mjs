@@ -20,6 +20,9 @@ for(const demo of [true,false])test('STA HTTP startup, assets and '+(demo?'demo 
   const headers={'X-Relion-Token':token};const get=async uri=>{const r=await fetch(origin+uri,{headers});assert.equal(r.status,200);return r.json();};
   const post=async(uri,data)=>{const r=await fetch(origin+'/api/'+uri,{method:'POST',headers:{...headers,'Content-Type':'application/json','X-Request-ID':randomUUID()},body:JSON.stringify(data)});const result=await r.json();assert.equal(r.status,200,JSON.stringify(result));return result;};
   const config=await get('/api/config');assert.equal(config.mode,'tomo');assert.equal(config.layout[0].id,50);assert.deepEqual(config.catalog.map(s=>s.id).sort((a,b)=>a-b),config.layout.map(l=>l.id).sort((a,b)=>a-b));assert.equal(new Set(config.catalog.map(s=>s.id)).size,config.catalog.length);assert.equal((await get('/api/state')).jobs.length,0);assert.deepEqual((await get('/api/trash')).entries,[]);
+  assert.equal(config.executionKeys.includes('imod_dir'),!process.env.IMOD_DIR);
+  assert.equal(config.executionDefaults.fn_batchtomo_exe,'/programs/x86_64-linux/imod/5.2.17b/imod_5.2.17/bin/batchruntomo');
+  if(!process.env.IMOD_DIR){assert.equal(config.executionDefaults.imod_dir,'/programs/x86_64-linux/imod/5.2.17b/IMOD');const saved=await post('project-defaults',{values:{imod_dir:'/custom/IMOD',fn_batchtomo_exe:''}});assert.equal(saved.values.imod_dir,'/custom/IMOD');assert.equal((await get('/api/config')).executionDefaults.imod_dir,'/custom/IMOD');}
   for(const file of ['app.js','template-resources.js','job-ports.js'])assert.match((await fetch(origin+'/'+file)).headers.get('content-type'),/javascript/);
   if(!demo){
    await post('project-defaults',{values:{globalNcpus:'4',globalNgpus:'1',gpu_ids:'',do_queue:'No',fn_ctffind_exe:'',fn_motioncor2_exe:'',fn_resmap:''}});
