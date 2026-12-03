@@ -692,8 +692,8 @@ applyConvergenceScale();
 let significantSnapshot=null,significantJob='',significantRequest=null;
 function showSignificantSamples(){
  const tab=$('[data-log=significant-samples]'),latest=significantJob===selected?significantSnapshot?.iterations?.at(-1):null;
- tab.hidden=!latest;tab.classList.toggle('critical',!!latest&&latest.zScore>200);tab.classList.toggle('healthy',!!latest&&latest.zScore<150);
- tab.title=latest?.zScore<150?'Latest significant-samples z-score is below 150. Click to inspect the iteration history.':'The number of significant samples is growing big. Consider stopping this job, adding an additional argument such as --maxsig 50000 in the Running tab, and continuing it.';
+ tab.hidden=!latest||!Number.isFinite(latest.zScore)||latest.zScore<150;tab.classList.toggle('critical',!tab.hidden&&latest.zScore>200);
+ tab.title=tab.hidden?'':'The number of significant samples is growing big. Consider stopping this job, adding an additional argument such as --maxsig 50000 in the Running tab, and continuing it.';
  if(tab.hidden&&logKind==='significant-samples')logKind='stdout';
 }
 function significantSampleText(){
@@ -705,7 +705,7 @@ function significantSampleText(){
   +'Iteration   Maximum   z-score\n'
   +data.iterations.map(item=>String(item.iteration).padStart(9)+'   '+String(item.maximum).padStart(7)+'   '+item.zScore.toFixed(1)).join('\n')
   +(data.warnings.length?'\n\nIncomplete files: '+data.warnings.join('; '):'')
-  +'\n\nConsider stopping this job, adding --maxsig 50000 in the Running tab, and continuing it.';
+  +(Number.isFinite(latest.zScore)&&latest.zScore>=150?'\n\nConsider stopping this job, adding --maxsig 50000 in the Running tab, and continuing it.':'');
 }
 function refreshSignificantSamples(canApply){
  const job=selected,kind=config.layout.find(l=>l.id===current()?.type)?.name;
