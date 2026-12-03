@@ -6,6 +6,7 @@ import {requestId} from './request-id.js';
 export function sphereFitButtonState(fitting,busy,writable,hasItem){
  return {startDisabled:busy||!writable||!hasItem||!!fitting,endDisabled:busy||!writable||!fitting||fitting.points.length<4};
 }
+export const sphereFitSpacingEditable=(fitting,busy,writable)=>!!fitting&&!busy&&writable;
 export function createTomoEditor({context,job,token,getItem,onChange,setStatus,onSelectSupport=()=>{}}){
  let initialized=false,lastIssues=[];let supports=context.supports||[],revision=context.revision,dirty=false,busy=false,active=null,samples=[];
  let fitting=null;
@@ -27,7 +28,7 @@ export function createTomoEditor({context,job,token,getItem,onChange,setStatus,o
  <h2>Picking in tomograms</h2>
  <p>Choose a tomogram, image source, X/Y/Z direction and slice in the display controls. Use the slice slider to move through the volume; Scale fits the view, and Contrast, Brightness and Invert change only how the image looks. Crosses and Elements show or hide annotations. The ± slices setting controls how far from the displayed slice crosses and rectangle edits reach.</p>
  <h3>Create elements</h3><ol><li>Select a Type and click New element to start a separate element. Click in the image to place points; choose an existing element from Selected to edit it.</li><li>Particles: click each particle center. Filaments: click consecutive centerline points across slices. Spheres: click the center, then set Radius and Spacing. Surfaces: draw closed contours on parallel slices using the same view direction; Flip surface normals if necessary.</li><li>The Shape controls change the selected element. Sphere Resample regenerates its sampled particles and resets exclusions; Clean sphere removes its sampled particles.</li></ol>
- <h3>Fit a sphere from its surface</h3><p>Press Fit sphere start, click at least four points on the sphere surface across different slices or directions, then press Fit sphere end. Start stays disabled during a fit. Red crosses mark fit points. Middle-drag a rectangle to remove visible fit points; Undo removes the last point. Escape cancels the fit. Save the fitted sphere to keep it.</p>
+ <h3>Fit a sphere from its surface</h3><p>Press Fit sphere start, click at least four points on the sphere surface across different slices or directions, set a positive Spacing (Å) even if the job default is −1, then press Fit sphere end. Start stays disabled during a fit. Red crosses mark fit points. Middle-drag a rectangle to remove visible fit points; Undo removes the last point. Escape cancels the fit. Save the fitted sphere to keep it.</p>
  <h3>Refine and save</h3><p>Middle-drag a rectangle over visible crosses to exclude the selected element’s particles within the current ± slices range; Shift + middle-drag keeps only particles inside the rectangle after confirmation. Move translates the selected element in the displayed plane by Step Å. Optimize X/Y/Z/R searches for darker image values within Search ± Å; the current view direction cannot be optimized as a translation here. Undo restores the latest edit. Save annotations records your work without finishing; Save and finish job publishes the selection. Unsaved changes or fit points trigger a leave-page warning.</p>
  <p>In a read-only view, the display controls remain usable, while picking and saving are unavailable.</p>`;
  document.body.append(guide);$('picking-help-button').onclick=()=>guide.showModal();
@@ -41,7 +42,7 @@ export function createTomoEditor({context,job,token,getItem,onChange,setStatus,o
   for(const s of supports){try{constrainSupports([s],context.volumeGeometry);samples.push(...sampleSupports([s],{limit:200000-samples.length}));}catch(e){issues.push('#'+s.id+': '+e.message);}}
   lastIssues=issues;initialized=true;}
   const type=$('support-type').value;
-  $('support-radius').closest('label').hidden=type!=='spheres';$('support-spacing').closest('label').hidden=type==='particles';$('support-flip').closest('label').hidden=type!=='surfaces';
+  $('support-radius').closest('label').hidden=type!=='spheres';$('support-spacing').closest('label').hidden=type==='particles'&&!fitting;$('support-flip').closest('label').hidden=type!=='surfaces';
   $('support-help').textContent=type==='surfaces'?'Draw closed contours with consistent winding on distinct parallel slices. Ends remain open.':type==='filaments'?'Click successive centerline points across slices.':type==='spheres'?'Click the sphere center; set its radius. Use New element for another sphere.':'Click particle centers.';
   $('support-help').textContent+=' Middle-drag removes visible samples inside a rectangle; moving preserves deletions; radius/spacing changes preserve them; Resample sphere explicitly regenerates particles.';
   if(lastIssues.length)$('support-help').textContent+=' Incomplete: '+lastIssues.join('; ');
@@ -53,7 +54,7 @@ export function createTomoEditor({context,job,token,getItem,onChange,setStatus,o
   $('support-save').disabled=busy||!context.writable;
   $('support-finish').disabled=busy||!context.writable||!samples.length||!!lastIssues.length;
   $('support-save').textContent=dirty?'Save annotations *':'Save annotations';
-  if(fitting){section.querySelectorAll('input,select,button').forEach(x=>x.disabled=true);$('optm-undo').disabled=!fitting.points.length;$('support-help').textContent=`Fit sphere: ${fitting.points.length} points. Click surface points on different slices/directions. Middle-drag deletes visible fit points; Undo removes the last point; Escape cancels.`;}
+  if(fitting){section.querySelectorAll('input,select,button').forEach(x=>x.disabled=true);$('support-spacing').disabled=!sphereFitSpacingEditable(fitting,busy,context.writable);$('optm-undo').disabled=!fitting.points.length;$('support-help').textContent=`Fit sphere: ${fitting.points.length} points. Click surface points on different slices/directions; enter a positive Spacing (Å) before finishing. Middle-drag deletes visible fit points; Undo removes the last point; Escape cancels.`;}
   const fitButtons=sphereFitButtonState(fitting,busy,context.writable,!!getItem());
   $('fit-sphere-end').disabled=fitButtons.endDisabled;
   $('fit-sphere-start').disabled=fitButtons.startDisabled;
@@ -72,8 +73,10 @@ export function createTomoEditor({context,job,token,getItem,onChange,setStatus,o
  };
  $('fit-sphere-end').onclick=()=>{
   if(!fitting||busy||!context.writable)return;
+  const spacing=Number($('support-spacing').value);
+  if(!Number.isFinite(spacing)||spacing<=0){setStatus('Enter a positive Spacing (Å) to finish fitting; your surface points are still here.');$('support-spacing').focus();return;}
   try{
-   const result=fitSphere(fitting.points),spacing=Number($('support-spacing').value);
+   const result=fitSphere(fitting.points);
    const s={id:Math.max(0,...supports.map(s=>s.id))+1,type:'spheres',tomogram:fitting.tomogram,center:result.center,radius:result.radius,spacing};
    constrainSupports([s],context.volumeGeometry);sampleSupports([...supports,s],{limit:200000});freezeSphereSampling(s);
    supports.push(s);active=s.id;fitting=null;$('support-type').value='spheres';$('support-radius').value=s.radius;changed();onSelectSupport(s);
@@ -84,7 +87,7 @@ export function createTomoEditor({context,job,token,getItem,onChange,setStatus,o
  $('support-new').onclick=()=>{active=null;refresh();onChange();};
  $('support-type').onchange=()=>{active=null;refresh();onChange();};
  $('support-delete').onclick=()=>{if(!find()||!confirm('Delete this support element and all its sampled particles?'))return;supports=supports.filter(s=>s.id!==active);active=null;changed();};
- for(const [id,key]of [['support-radius','radius'],['support-spacing','spacing']])$(id).onchange=()=>{const s=find(),v=Number($(id).value);if(!(v>0)){setStatus('Enter a positive value');return;}if(s&&s[key]!==v){freezeSphereSampling(s);s[key]=v;changed();}};
+ for(const [id,key]of [['support-radius','radius'],['support-spacing','spacing']])$(id).onchange=()=>{const s=find(),v=Number($(id).value);if(!(v>0)){setStatus('Enter a positive value');return;}if(fitting)return;if(s&&s[key]!==v){freezeSphereSampling(s);s[key]=v;changed();}};
  for(const id of ['sphere-resample','sphere-clean'])$(id).onclick=()=>{
   const s=find();if(!s||s.type!=='spheres'||busy||!context.writable)return;
   if(!confirm(id==='sphere-clean'?'Remove all particles from this sphere?':'Resample this sphere, replacing its particles and deletions?'))return;
