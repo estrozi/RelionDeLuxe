@@ -145,7 +145,6 @@ for(const l of layout)if(l.name==='Motion correction'&&Object.values(l.tabs).fla
 const importLayout=layout.find(l=>l.name===(tomo?'Import tilt series':'Import'));
 if(importLayout)importLayout.overrides={...importLayout.overrides,...(!tomo?{optics_group_name:'optics1'}:{}),angpix:'',kV:tomo?'300':'200',Cs:'2.7'};
 if(tomo&&importLayout)importLayout.overrides.dose_rate='';
-if(usingSBGrid){const align=layout.find(l=>l.name==='Align tilt-series');if(align)align.overrides={...align.overrides,fn_batchtomo_exe:'batchruntomo'};}
 const maskLayout=layout.find(l=>l.name==='Mask creation');
 maskLayout.tabs={'I/O':maskLayout.tabs['I/O'],Binarisation:['inimask_threshold'],...Object.fromEntries(Object.entries(maskLayout.tabs).filter(([name])=>name!=='I/O').map(([name,keys])=>[name,keys.filter(k=>k!=='inimask_threshold')]))};
 const enrichJobInfo=jobInfoEnricher(project,layout,readRoots);
@@ -174,6 +173,8 @@ const fixture=JSON.parse(await fs.readFile(path.join(ROOT,tomo?'public/catalog-t
 const provenance=JSON.parse(await fs.readFile(path.join(ROOT,tomo?'public/provenance-tomo.json':'public/provenance.json'),'utf8'));
 const bridge=get('--bridge',process.env.RELION_DELUXE_BRIDGE)||await resolveExecutable('relion_deluxe_bridge')||path.join(ROOT,'build/relion_deluxe_bridge');
 const native=new NativeAdapter(project,bridge,{...process.env,RELIONDELUXE_MODE:tomo?'tomo':'spa'});
+const needsImodDir=tomo&&!process.env.IMOD_DIR;
+if(needsImodDir)native.env.IMOD_DIR=(await projectDefaults.read()).imod_dir;
 const demoAdapter=demo?new DemoAdapter(tomo?fixture:[...fixture,helicalSchema,screeningSchema],layout):null;
 const adapter=new MaskRescaleAdapter(tomo?new DominantAdapter(new CryocareAdapter(demo?demoAdapter:native),project,readRoots):demo?demoAdapter:new DominantAdapter(new ScreeningAdapter(new HelicalAdapter(native),project,readRoots),project,readRoots),project,readRoots);
 if(tomo&&!demo){try{if(!(await native.call(['capabilities'])).tomography)throw Error('STA unavailable');}catch(e){console.error('Rebuild the native adapter from this release before using --tomo. '+e.message);process.exit(1);}}
@@ -305,7 +306,7 @@ async function post(url,b){
   for(const key of ['RELIONDELUXE_MPIRUN','RELIONDELUXE_TOPAZ'])if(process.env[key])native.env[key]=process.env[key];
   return {cluster,submissionScripts,values:await projectDefaults.read(),revision:await projectDefaults.revision()};
  }
- if(url.pathname==='/api/project-defaults'){if(!cluster)b.values={...b.values,do_queue:'No'};for(const l of layout){const schema=catalog.find(s=>s.id===l.id);if(schema)workstationDefaults(l,schema,{...Object.fromEntries(schema.options.map(f=>[f.key,f.default])),...l.overrides},b.values);}const values=await projectDefaults.write(b.values);return {values,revision:await projectDefaults.revision()};}
+ if(url.pathname==='/api/project-defaults'){if(!cluster)b.values={...b.values,do_queue:'No'};for(const l of layout){const schema=catalog.find(s=>s.id===l.id);if(schema)workstationDefaults(l,schema,{...Object.fromEntries(schema.options.map(f=>[f.key,f.default])),...l.overrides},b.values);}const values=await projectDefaults.write(b.values);if(needsImodDir)native.env.IMOD_DIR=values.imod_dir??(await projectDefaults.read()).imod_dir;return {values,revision:await projectDefaults.revision()};}
  if(url.pathname==='/api/init'){if(await hasProject())throw new Error('Project already exists');const result=await adapter.call(['init']);if(!demo)await nextJobRoot(ROOT,project,{seed:true});return result;}
  if(url.pathname==='/api/refresh')return decorateState(await adapter.call(['refresh']));
  if(['/api/run','/api/schedule','/api/continue','/api/preview'].includes(url.pathname)){
@@ -664,7 +665,7 @@ const server=http.createServer(async(req,res)=>{
     if(job){const current=await currentJob(job);if(current.type!==SCREENING)throw Error('Select a Screening job.');return json(res,200,await savedScreeningCount(project,job));}
     return json(res,200,{count:await countScreeningImages(project,readRoots,url.searchParams.get('path'))});
    }
-   if(url.pathname==='/api/config')return json(res,200,{screeningReadRoot,nextJobs:await loadNextDefinitions(await nextJobRoot(ROOT,project,{seed:!demo&&!readonly&&await hasProject()}),tomo?'tomo':'spa',layout,catalog),version:releaseVersion,relionVersions,executionDefaults:await projectDefaults.read(),executionRevision:await projectDefaults.revision(),executionKeys,cluster,submissionScripts,detectedResources,denoiseDisabledReason,mode:tomo?'tomo':'spa',demo,readonly,debug,project:demo?(tomo?'STA tutorial · demonstration':'SPA tutorial · demonstration'):project,catalog,layout,provenance,initialized:await hasProject()});
+   if(url.pathname==='/api/config')return json(res,200,{screeningReadRoot,nextJobs:await loadNextDefinitions(await nextJobRoot(ROOT,project,{seed:!demo&&!readonly&&await hasProject()}),tomo?'tomo':'spa',layout,catalog),version:releaseVersion,relionVersions,executionDefaults:await projectDefaults.read(),executionRevision:await projectDefaults.revision(),executionKeys:tomo&&needsImodDir?executionKeys:executionKeys.filter(key=>key!=='imod_dir'),cluster,submissionScripts,detectedResources,denoiseDisabledReason,mode:tomo?'tomo':'spa',demo,readonly,debug,project:demo?(tomo?'STA tutorial · demonstration':'SPA tutorial · demonstration'):project,catalog,layout,provenance,initialized:await hasProject()});
    if(url.pathname==='/api/convergence'){const job=await currentJob(url.searchParams.get('job'));const name=layout.find(l=>l.id===job.type)?.name;if(!['2D classification','3D classification','3D auto-refine'].includes(name))throw Error('Select a classification or 3D auto-refine job.');return json(res,200,await convergence(project,readRoots,job.name,name==='2D classification'?'2d':name==='3D auto-refine'?'refine3d':'3d'));}
    if(url.pathname==='/api/significant-samples'){const job=await currentJob(url.searchParams.get('job'));const name=layout.find(l=>l.id===job.type)?.name;if(!['3D classification','3D auto-refine'].includes(name))throw Error('Select a 3D classification or 3D auto-refine job.');return json(res,200,demo?{iterations:[],peak:null,warnings:[]}:await significantSamples(project,readRoots,job.name));}
    if(url.pathname==='/api/extraction-inversion')return json(res,200,demo||tomo?{}:await extractionInversion(project,adapter,await adapter.call(['state']),url.searchParams.get('input'),layout.find(l=>l.name==='Auto-picking')?.id));

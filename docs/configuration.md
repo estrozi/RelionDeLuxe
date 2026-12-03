@@ -107,3 +107,5 @@ Load SBGrid, Conda or your site modules before launching. `RELIONDELUXE_RELION` 
 The GUI stores project computing defaults independently of shell defaults. Review existing drafts and jobs after changes. Topaz browser-picker overrides do not replace the Auto-picking job executable field. MPI availability does not prove compatibility with the installed RELION build.
 
 With detected SBGrid RELION, STA Denoise tomograms is disabled. A local RELION installation and a working tomography Python environment are required for that workflow.
+
+For STA IMOD alignment, set `IMOD_DIR` before starting the server or, when it is absent, set **IMOD_DIR** in Workstation or Cluster defaults. The saved project value is passed to native jobs and defaults to `/programs/x86_64-linux/imod/5.2.17b/IMOD`. The **batchruntomo** executable defaults to `/programs/x86_64-linux/imod/5.2.17b/imod_5.2.17/bin/batchruntomo`; adjust both paths for your site's installation. An existing `IMOD_DIR` environment variable takes precedence and hides the project field.
