@@ -333,6 +333,8 @@ body>.projectbar{height:auto;min-height:48px;flex-wrap:wrap;padding:8px 18px}
 
 .log-preview-stage{display:flex;align-items:center;justify-content:center;gap:10px;max-width:100%}
 .log-preview-side{display:flex;flex-direction:column;align-items:center;gap:8px;font-size:10px}
+.log-preview-image-controls{display:flex;align-items:center;gap:4px}
+.log-preview-image-controls>label{display:flex;flex-direction:column;align-items:center;gap:4px}
 .log-preview-side>label:not(.log-scale){display:flex;flex-direction:column;align-items:center;gap:4px}
 .log-preview-side input[type=range]{writing-mode:vertical-lr;direction:rtl;width:20px;height:150px;padding:0}
 .log-preview-side .log-scale{display:flex;flex-direction:column;align-items:center;gap:2px}
