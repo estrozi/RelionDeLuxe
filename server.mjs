@@ -178,7 +178,9 @@ const bridge=get('--bridge',process.env.RELION_DELUXE_BRIDGE)||await resolveExec
 const native=new NativeAdapter(project,bridge,{...process.env,RELIONDELUXE_MODE:tomo?'tomo':'spa'});
 const needsImodDir=tomo&&!process.env.IMOD_DIR;
 if(needsImodDir)native.env.IMOD_DIR=(await projectDefaults.read()).imod_dir;
-const fidderExecutable=tomo?await detectFidder({cwd:project,env:native.env}):null;
+// Demo mode cannot launch scientific jobs and must not wait on a site Conda
+// installation (which may take longer than demo HTTP startup itself).
+const fidderExecutable=tomo&&!demo?await detectFidder({cwd:project,env:native.env}):null;
 const demoAdapter=demo?new DemoAdapter(tomo?fixture:[...fixture,helicalSchema,screeningSchema],layout):null;
 const adapter=new MaskRescaleAdapter(tomo?new FidderAdapter(new DominantAdapter(new CryocareAdapter(demo?demoAdapter:native),project,readRoots),project,readRoots,{executable:fidderExecutable}):demo?demoAdapter:new DominantAdapter(new ScreeningAdapter(new HelicalAdapter(native),project,readRoots),project,readRoots),project,readRoots);
 if(tomo&&!demo){try{if(!(await native.call(['capabilities'])).tomography)throw Error('STA unavailable');}catch(e){console.error('Rebuild the native adapter from this release before using --tomo. '+e.message);process.exit(1);}}

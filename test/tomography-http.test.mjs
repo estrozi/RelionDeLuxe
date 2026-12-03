@@ -13,8 +13,9 @@ for(const demo of [true,false])test('STA HTTP startup, assets and '+(demo?'demo 
  const dir=await fs.mkdtemp(path.join(os.tmpdir(),'sta-http-')),port=demo?24782:24783,origin='http://127.0.0.1:'+port;
  let child;
  try{
+  if(demo)await fs.writeFile(path.join(dir,'slow-fidder'),'#!/bin/sh\nsleep 25\n',{mode:0o700});
   if(!demo)await new NativeAdapter(dir,path.resolve(bridge),{...process.env,RELIONDELUXE_MODE:'tomo'}).call(['init']);
-  child=spawn(process.execPath,['server.mjs','--accept-startup-warnings','--no-browser','--tomo','--project',dir,'--port',String(port),...(demo?['--demo']:['--bridge',path.resolve(bridge)])],{cwd:root,stdio:['ignore','pipe','pipe']});let output='';
+  child=spawn(process.execPath,['server.mjs','--accept-startup-warnings','--no-browser','--tomo','--project',dir,'--port',String(port),...(demo?['--demo']:['--bridge',path.resolve(bridge)])],{cwd:root,env:{...process.env,...(demo?{RELIONDELUXE_FIDDER:path.join(dir,'slow-fidder')}:{})},stdio:['ignore','pipe','pipe']});let output='';
   child.stderr.on('data',chunk=>output+=chunk);
   const token=await new Promise((resolve,reject)=>{child.stdout.on('data',chunk=>{output+=chunk;const m=output.match(/#token=([a-f0-9]+)/);if(m)resolve(m[1]);});child.once('error',reject);child.once('exit',code=>reject(Error('Server exited '+code+': '+output)));});
   const headers={'X-Relion-Token':token};const get=async uri=>{const r=await fetch(origin+uri,{headers});assert.equal(r.status,200);return r.json();};
