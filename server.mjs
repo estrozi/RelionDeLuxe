@@ -13,6 +13,8 @@ import {postprocessNext} from './lib/postprocess-next.mjs';
 import {motionOutputDefaults} from './lib/motion-output-defaults.mjs';
 import {availableJobTypes} from './lib/available-job-types.mjs';
 import {MaskRescaleAdapter,maskRescaleLayout} from './lib/mask-rescale.mjs';
+import {FidderAdapter,fidderLayout} from './lib/fidder.mjs';
+import {detectFidder} from './lib/fidder-executable.mjs';
 import {classificationAlignmentGpu} from './public/classification-gpu.js';
 import {cryocareTrainingDefault} from './lib/cryocare-training.mjs';
 import {PinnedDrafts} from './lib/pinned-drafts.mjs';
@@ -138,6 +140,7 @@ for(let i=0;i<args.length;i++){
  readRoots.push(await fs.realpath(root));
 }
 const layout=tomo?JSON.parse(await fs.readFile(path.join(ROOT,'public/layout-tomo.json'),'utf8')):[screeningLayout,...addHelicalLayout(JSON.parse(await fs.readFile(path.join(ROOT,'public/layout.json'),'utf8')))];
+if(tomo)layout.splice(layout.findIndex(l=>l.name==='Motion correction')+1,0,fidderLayout);
 layout.splice(layout.findIndex(l=>l.name==='Mask creation')+1,0,maskRescaleLayout);
 for(const l of layout)if(!tomo&&['3D classification','3D auto-refine'].includes(l.name))l.overrides={...l.overrides,trust_ref_size:'No'};
 for(const l of layout)if(l.name==='Post-processing')l.overrides={...l.overrides,mtf_angpix:'-1'};
@@ -175,8 +178,11 @@ const bridge=get('--bridge',process.env.RELION_DELUXE_BRIDGE)||await resolveExec
 const native=new NativeAdapter(project,bridge,{...process.env,RELIONDELUXE_MODE:tomo?'tomo':'spa'});
 const needsImodDir=tomo&&!process.env.IMOD_DIR;
 if(needsImodDir)native.env.IMOD_DIR=(await projectDefaults.read()).imod_dir;
+// Demo mode cannot launch scientific jobs and must not wait on a site Conda
+// installation (which may take longer than demo HTTP startup itself).
+const fidderExecutable=tomo&&!demo?await detectFidder({cwd:project,env:native.env}):null;
 const demoAdapter=demo?new DemoAdapter(tomo?fixture:[...fixture,helicalSchema,screeningSchema],layout):null;
-const adapter=new MaskRescaleAdapter(tomo?new DominantAdapter(new CryocareAdapter(demo?demoAdapter:native),project,readRoots):demo?demoAdapter:new DominantAdapter(new ScreeningAdapter(new HelicalAdapter(native),project,readRoots),project,readRoots),project,readRoots);
+const adapter=new MaskRescaleAdapter(tomo?new FidderAdapter(new DominantAdapter(new CryocareAdapter(demo?demoAdapter:native),project,readRoots),project,readRoots,{executable:fidderExecutable}):demo?demoAdapter:new DominantAdapter(new ScreeningAdapter(new HelicalAdapter(native),project,readRoots),project,readRoots),project,readRoots);
 if(tomo&&!demo){try{if(!(await native.call(['capabilities'])).tomography)throw Error('STA unavailable');}catch(e){console.error('Rebuild the native adapter from this release before using --tomo. '+e.message);process.exit(1);}}
 const trashActions=new TrashActions(adapter);
 const rescheduleActions=new RescheduleActions(project,adapter);
@@ -673,7 +679,7 @@ const server=http.createServer(async(req,res)=>{
     if(job){const current=await currentJob(job);if(current.type!==SCREENING)throw Error('Select a Screening job.');return json(res,200,await savedScreeningCount(project,job));}
     return json(res,200,{count:await countScreeningImages(project,readRoots,url.searchParams.get('path'))});
    }
-   if(url.pathname==='/api/config')return json(res,200,{screeningReadRoot,nextJobs:await loadNextDefinitions(await nextJobRoot(ROOT,project,{seed:!demo&&!readonly&&await hasProject()}),tomo?'tomo':'spa',layout,catalog),version:releaseVersion,relionVersions,executionDefaults:await projectDefaults.read(),executionRevision:await projectDefaults.revision(),executionKeys:tomo&&needsImodDir?executionKeys:executionKeys.filter(key=>key!=='imod_dir'),cluster,submissionScripts,detectedResources,denoiseDisabledReason,mode:tomo?'tomo':'spa',demo,readonly,debug,project:demo?(tomo?'STA tutorial · demonstration':'SPA tutorial · demonstration'):project,catalog,layout,provenance,initialized:await hasProject()});
+   if(url.pathname==='/api/config')return json(res,200,{screeningReadRoot,fidderAvailable:!!fidderExecutable,nextJobs:await loadNextDefinitions(await nextJobRoot(ROOT,project,{seed:!demo&&!readonly&&await hasProject()}),tomo?'tomo':'spa',layout,catalog),version:releaseVersion,relionVersions,executionDefaults:await projectDefaults.read(),executionRevision:await projectDefaults.revision(),executionKeys:tomo&&needsImodDir?executionKeys:executionKeys.filter(key=>key!=='imod_dir'),cluster,submissionScripts,detectedResources,denoiseDisabledReason,mode:tomo?'tomo':'spa',demo,readonly,debug,project:demo?(tomo?'STA tutorial · demonstration':'SPA tutorial · demonstration'):project,catalog,layout,provenance,initialized:await hasProject()});
    if(url.pathname==='/api/convergence'){const job=await currentJob(url.searchParams.get('job'));const name=layout.find(l=>l.id===job.type)?.name;if(!['2D classification','3D classification','3D auto-refine'].includes(name))throw Error('Select a classification or 3D auto-refine job.');return json(res,200,await convergence(project,readRoots,job.name,name==='2D classification'?'2d':name==='3D auto-refine'?'refine3d':'3d'));}
    if(url.pathname==='/api/significant-samples'){const job=await currentJob(url.searchParams.get('job'));const name=layout.find(l=>l.id===job.type)?.name;if(!['3D classification','3D auto-refine'].includes(name))throw Error('Select a 3D classification or 3D auto-refine job.');return json(res,200,demo?{iterations:[],peak:null,warnings:[]}:await significantSamples(project,readRoots,job.name));}
    if(url.pathname==='/api/extraction-inversion')return json(res,200,demo||tomo?{}:await extractionInversion(project,adapter,await adapter.call(['state']),url.searchParams.get('input'),layout.find(l=>l.name==='Auto-picking')?.id));

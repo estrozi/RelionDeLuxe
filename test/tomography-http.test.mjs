@@ -13,13 +13,16 @@ for(const demo of [true,false])test('STA HTTP startup, assets and '+(demo?'demo 
  const dir=await fs.mkdtemp(path.join(os.tmpdir(),'sta-http-')),port=demo?24782:24783,origin='http://127.0.0.1:'+port;
  let child;
  try{
+  if(demo)await fs.writeFile(path.join(dir,'slow-fidder'),'#!/bin/sh\nsleep 25\n',{mode:0o700});
   if(!demo)await new NativeAdapter(dir,path.resolve(bridge),{...process.env,RELIONDELUXE_MODE:'tomo'}).call(['init']);
-  child=spawn(process.execPath,['server.mjs','--accept-startup-warnings','--no-browser','--tomo','--project',dir,'--port',String(port),...(demo?['--demo']:['--bridge',path.resolve(bridge)])],{cwd:root,stdio:['ignore','pipe','pipe']});let output='';
+  child=spawn(process.execPath,['server.mjs','--accept-startup-warnings','--no-browser','--tomo','--project',dir,'--port',String(port),...(demo?['--demo']:['--bridge',path.resolve(bridge)])],{cwd:root,env:{...process.env,...(demo?{RELIONDELUXE_FIDDER:path.join(dir,'slow-fidder')}:{})},stdio:['ignore','pipe','pipe']});let output='';
   child.stderr.on('data',chunk=>output+=chunk);
   const token=await new Promise((resolve,reject)=>{child.stdout.on('data',chunk=>{output+=chunk;const m=output.match(/#token=([a-f0-9]+)/);if(m)resolve(m[1]);});child.once('error',reject);child.once('exit',code=>reject(Error('Server exited '+code+': '+output)));});
   const headers={'X-Relion-Token':token};const get=async uri=>{const r=await fetch(origin+uri,{headers});assert.equal(r.status,200);return r.json();};
   const post=async(uri,data)=>{const r=await fetch(origin+'/api/'+uri,{method:'POST',headers:{...headers,'Content-Type':'application/json','X-Request-ID':randomUUID()},body:JSON.stringify(data)});const result=await r.json();assert.equal(r.status,200,JSON.stringify(result));return result;};
   const config=await get('/api/config');assert.equal(config.mode,'tomo');assert.equal(config.layout[0].id,50);assert.deepEqual(config.catalog.map(s=>s.id).sort((a,b)=>a-b),config.layout.map(l=>l.id).sort((a,b)=>a-b));assert.equal(new Set(config.catalog.map(s=>s.id)).size,config.catalog.length);assert.equal((await get('/api/state')).jobs.length,0);assert.deepEqual((await get('/api/trash')).entries,[]);
+  assert.equal(config.layout[config.layout.findIndex(l=>l.name==='Motion correction')+1].name,'Fidder');
+  assert.equal(typeof config.fidderAvailable,'boolean');
   assert.equal(config.executionKeys.includes('imod_dir'),!process.env.IMOD_DIR);
   assert.equal(config.executionDefaults.fn_batchtomo_exe,'/programs/x86_64-linux/imod/5.2.17b/imod_5.2.17/bin/batchruntomo');
   if(!process.env.IMOD_DIR){assert.equal(config.executionDefaults.imod_dir,'/programs/x86_64-linux/imod/5.2.17b/IMOD');const saved=await post('project-defaults',{values:{imod_dir:'/custom/IMOD',fn_batchtomo_exe:''}});assert.equal(saved.values.imod_dir,'/custom/IMOD');assert.equal((await get('/api/config')).executionDefaults.imod_dir,'/custom/IMOD');}

@@ -35,7 +35,7 @@ export const ports={
 // Learned Topaz weights are checkpoints, not atomic models.
 ports[4][1]=['coordinates','checkpoints'];
 export const tomoPorts={
- 50:[['external'],['tiltseries']],1:[['tiltseries'],['tiltseries']],2:[['tiltseries'],['tiltseries']],
+ 50:[['external'],['tiltseries']],1:[['tiltseries'],['tiltseries']],1004:[['tiltseries'],['tiltseries']],2:[['tiltseries'],['tiltseries']],
  57:[['tiltseries'],['tiltseries']],55:[['tiltseries'],['tiltseries','reports']],56:[['tiltseries'],['tomograms','tiltseries']],
  58:[['tomograms'],['tomograms']],59:[['tomograms'],['particles','optimisations']],
  51:[['optimisations','particles','tiltseries','trajectories'],['optimisations','particles']],
