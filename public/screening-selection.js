@@ -15,3 +15,9 @@ export function screeningCandidates(rows,indices=[]){
  const allowed=new Set(candidates.map(row=>row.index));
  return {rows:candidates,excluded:rows.length-candidates.length,chosen:new Set(indices.filter(i=>Number.isInteger(i)&&allowed.has(i)))};
 }
+
+export function deselectScreeningOutliers(chosen,rows,classify,colors){
+ const next=new Set(chosen);
+ for(const row of rows)if(colors.includes(classify(row)))next.delete(row.index);
+ return next;
+}
