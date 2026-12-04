@@ -348,3 +348,15 @@ test('continuation restores the last saved selection after an unsaved rescan',as
   assert.equal(context.previousRows.length,2);
  }finally{await fs.rm(root,{recursive:true,force:true});}
 });
+
+import {deselectScreeningOutliers} from '../public/screening-selection.js';
+test('power actions remove only marked selections and preserve manual choices',()=>{
+ const rows=[{index:0},{index:1},{index:2},{index:3}];
+ const flags=new Map([[0,'low'],[1,'high'],[2,null],[3,'low']]);
+ const chosen=new Set([0,1,2]);
+ const classify=row=>flags.get(row.index);
+ assert.deepEqual([...deselectScreeningOutliers(chosen,rows,classify,['low'])],[1,2]);
+ assert.deepEqual([...deselectScreeningOutliers(chosen,rows,classify,['high'])],[0,2]);
+ assert.deepEqual([...deselectScreeningOutliers(chosen,rows,classify,['low','high'])],[2]);
+ assert.deepEqual([...chosen],[0,1,2]);
+});

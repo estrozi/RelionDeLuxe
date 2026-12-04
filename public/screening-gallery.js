@@ -1,5 +1,5 @@
 import {requestId} from './request-id.js';
-import {toggleScreeningSelection,screeningCandidates} from './screening-selection.js';
+import {toggleScreeningSelection,screeningCandidates,deselectScreeningOutliers} from './screening-selection.js';
 import {previewPower,screeningPowerSummary,screeningPowerClass} from './screening-power.js';
 const $=s=>document.querySelector(s),params=new URLSearchParams(location.hash.slice(1));
 const job=params.get('screening'),token=params.get('token')||sessionStorage.getItem('relion-token')||'';
@@ -10,7 +10,7 @@ document.title='Screening · '+job;
 document.body.classList.add('screening-gallery');
 $('h1').textContent='RelionDeLuxe · Screening';
 $('#file').textContent=job;
-$('.note').textContent='Select good images by clicking their previews. Shift-click selects a range (including across pages). Preview power is the mean squared luminance of a 64 × 64 sample of each JPEG, not a measurement of the full-size movie. Red marks low power and magenta marks high power relative to this batch. Marked outliers are excluded from selection; adjusting the factors can restore them. Save starts copying the selected full-size files into Movies or Micrographs.';
+$('.note').textContent='Select good images by clicking their previews. Shift-click selects a range (including across pages). Preview power is the mean squared luminance of a 64 × 64 sample of each JPEG, not a measurement of the full-size movie. Red marks low power and magenta marks high power relative to this batch. Outlier borders are indicators only; adjust the factors to inspect them, or use the deselect buttons to remove marked images from your selection. Save starts copying the selected full-size files into Movies or Micrographs.';
 $('#selection-controls p').textContent='Selections span all pages. Red borders mark selected images. Continue rescans the collection; previously copied files and same-size manual copies matching this collection are permanently deleted from the output folder when deselected and saved. Source files are never deleted. Closing this tab leaves the job available to resume.';
 for(const id of ['image-source','label','contrast','brightness','palette','invert','orient'])$('#'+id).closest('label').hidden=true;
 $('#native').hidden=true;$('#slice-direction').hidden=true;$('#selection-controls').hidden=false;
@@ -32,8 +32,10 @@ const red=document.createElement('input');red.type='number';red.min='0';red.step
 const magenta=document.createElement('input');magenta.type='number';magenta.min='0';magenta.step='0.1';magenta.value='3';magenta.setAttribute('aria-label','Magenta upper power standard deviation factor');
 const redLabel=document.createElement('label');redLabel.textContent='Red: average − ';redLabel.append(red,document.createTextNode(' × stddev'));
 const magentaLabel=document.createElement('label');magentaLabel.textContent='Magenta: average + ';magentaLabel.append(magenta,document.createTextNode(' × stddev'));
+const deselectRed=document.createElement('button'),deselectMagenta=document.createElement('button'),deselectBoth=document.createElement('button');
+for(const [button,label] of [[deselectRed,'Deselect reds'],[deselectMagenta,'Deselect magentas'],[deselectBoth,'Deselect reds and magentas']]){button.type='button';button.textContent=label;button.hidden=true;}
 const powerStatus=document.createElement('span');powerStatus.id='screening-power-status';powerStatus.setAttribute('role','status');
-powerControls.append(analyze,redLabel,magentaLabel,powerStatus);toolbar.append(powerControls);
+powerControls.append(analyze,redLabel,magentaLabel,deselectRed,deselectMagenta,deselectBoth,powerStatus);toolbar.append(powerControls);
 redLabel.hidden=true;magentaLabel.hidden=true;
 let info,chosen=new Set(),page=0,ordered=[],pageRows=[],anchor=null,saving=false,generation=0;
 let powers=new Map(),powerStats=null,analyzing=false,powerAbort=null;
@@ -42,18 +44,25 @@ function outlier(row){
  if(!powerStats)return null;
  const [low,high]=factors();return screeningPowerClass(powers.get(row.index),powerStats,low,high);
 }
-function eligible(row){return !outlier(row);}
 function applyPowerLimits(){
  if(!powerStats)return;
  const [low,high]=factors();
- if(![low,high].every(n=>Number.isFinite(n)&&n>=0)){powerStatus.textContent='Enter non-negative red and magenta factors.';return;}
- const before=chosen.size;
- chosen=new Set(info.rows.filter(row=>chosen.has(row.index)&&eligible(row)).map(row=>row.index));
- const excluded=info.rows.reduce((n,row)=>n+!!outlier(row),0);
- powerStatus.textContent='Mean '+powerStats.average.toFixed(4)+' · stddev '+powerStats.stddev.toFixed(4)+' · '+powerStats.count.toLocaleString()+' measured · '+excluded.toLocaleString()+' outliers'+(before>chosen.size?' · '+(before-chosen.size)+' deselected':'');
+ if(![low,high].every(n=>Number.isFinite(n)&&n>=0)){
+  for(const button of [deselectRed,deselectMagenta,deselectBoth]){button.dataset.empty='true';button.disabled=true;}
+  powerStatus.textContent='Enter non-negative red and magenta factors.';render();return;
+ }
+ const redCount=info.rows.reduce((n,row)=>n+(outlier(row)==='low'),0);
+ const magentaCount=info.rows.reduce((n,row)=>n+(outlier(row)==='high'),0);
+ for(const [button,count] of [[deselectRed,redCount],[deselectMagenta,magentaCount],[deselectBoth,redCount+magentaCount]]){button.dataset.empty=String(!count);button.disabled=saving||!info.writable||!count;}
+ powerStatus.textContent='Mean '+powerStats.average.toFixed(4)+' · stddev '+powerStats.stddev.toFixed(4)+' · '+powerStats.count.toLocaleString()+' measured · '+redCount.toLocaleString()+' red · '+magentaCount.toLocaleString()+' magenta';
  render();
 }
 red.oninput=applyPowerLimits;magenta.oninput=applyPowerLimits;
+for(const [button,colors] of [[deselectRed,['low']],[deselectMagenta,['high']],[deselectBoth,['low','high']]])button.onclick=()=>{
+ if(saving||!info?.writable||!powerStats)return;
+ const before=chosen.size;chosen=deselectScreeningOutliers(chosen,info.rows,outlier,colors);anchor=null;updateSelection();
+ status((before-chosen.size)+' selected image(s) deselected by power indicator.');
+};
 analyze.onclick=async()=>{
  if(analyzing){powerAbort?.abort();return;}
  if(!info?.rows.length)return;
@@ -77,7 +86,7 @@ analyze.onclick=async()=>{
   }));
   if(signal.aborted){powerStatus.textContent='Power analysis cancelled. Previous results, if any, remain available.';return;}
   powers=measured;powerStats=screeningPowerSummary(measured.values());powerSort.disabled=!powerStats.count;
-  redLabel.hidden=magentaLabel.hidden=!powerStats.count;
+  redLabel.hidden=magentaLabel.hidden=deselectRed.hidden=deselectMagenta.hidden=deselectBoth.hidden=!powerStats.count;
   if(!powerStats.count){powerStatus.textContent='No preview powers could be measured.';return;}
   applyPowerLimits();
   if(failed)powerStatus.textContent+=' · '+failed.toLocaleString()+' previews unavailable';
@@ -94,12 +103,12 @@ function updateSelection(){
  for(const figure of document.querySelectorAll('figure[data-index]')){const yes=chosen.has(Number(figure.dataset.index));figure.classList.toggle('selected',yes);figure.setAttribute('aria-pressed',String(yes));}
  $('#selection-count').textContent=chosen.size+' / '+(info?.rows.length||0)+' selected';
  for(const b of [all,invert,$('#select-page'),$('#clear-selection'),$('#save-selection')])b.disabled=saving||!info?.writable||(b.id==='save-selection'&&(!chosen.size&&!(info?.continuation&&info?.previousFolder)));
+ for(const b of [deselectRed,deselectMagenta,deselectBoth])b.disabled=saving||!info?.writable||b.dataset.empty!=='false';
  if(info)try{localStorage.setItem('screening:'+info.revision,JSON.stringify([...chosen]));}catch{}
 }
 function toggle(index,event){
  if(saving||!info?.writable)return;
- if(!eligible(info.rows.find(row=>row.index===index)))return;
- ({chosen,anchor}=toggleScreeningSelection(chosen,ordered.filter(eligible).map(r=>r.index),index,anchor,event.shiftKey));
+ ({chosen,anchor}=toggleScreeningSelection(chosen,ordered.map(r=>r.index),index,anchor,event.shiftKey));
  updateSelection();
 }
 async function render(){
@@ -110,7 +119,7 @@ async function render(){
  $('#page').textContent=(page+1)+' / '+pages+' · '+ordered.length+' previews';$('#prev').disabled=!page;$('#next').disabled=page>=pages-1;
  const queue=pageRows.map(row=>{
   const figure=document.createElement('figure'),canvas=document.createElement('canvas');
-  figure.className='selectable';const flag=outlier(row);if(flag)figure.classList.add('power-'+flag);figure.dataset.index=row.index;figure.tabIndex=0;figure.setAttribute('role','button');figure.setAttribute('aria-disabled',String(!!flag));figure.setAttribute('aria-label',(flag?'Outlier, not selectable: ':'Select ')+row.relative);
+  figure.className='selectable';const flag=outlier(row);if(flag)figure.classList.add('power-'+flag);figure.dataset.index=row.index;figure.tabIndex=0;figure.setAttribute('role','button');figure.setAttribute('aria-label',(flag?'Power outlier: ':'Select ')+row.relative);
   const power=powers.get(row.index);figure.title=row.relative+(row.error?'\n'+row.error:'\n'+row.source)+(Number.isFinite(power)?'\nJPEG power: '+power.toFixed(5)+(flag?' ('+(flag==='low'?'low / red':'high / magenta')+')':''):'');
   figure.append(canvas);if(Number.isFinite(power))figure.append(Object.assign(document.createElement('figcaption'),{textContent:'Power '+power.toFixed(4)}));figure.onclick=e=>toggle(row.index,e);figure.onkeydown=e=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();toggle(row.index,e);}};
   $('#gallery').append(figure);return {row,canvas,figure};
@@ -128,9 +137,9 @@ async function render(){
 $('#size').oninput=()=>document.documentElement.style.setProperty('--tile',$('#size').value+'px');
 $('#prev').onclick=()=>{page--;render();};$('#next').onclick=()=>{page++;render();};
 for(const id of ['sort','descending'])$('#'+id).onchange=()=>{page=0;anchor=null;render();};
-all.onclick=()=>{if(!info?.writable||saving)return;chosen=new Set(info.rows.filter(eligible).map(r=>r.index));updateSelection();};
-invert.onclick=()=>{if(!info?.writable||saving)return;chosen=new Set(info.rows.filter(r=>eligible(r)&&!chosen.has(r.index)).map(r=>r.index));anchor=null;updateSelection();};
-$('#select-page').onclick=()=>{if(!info?.writable||saving)return;pageRows.filter(eligible).forEach(r=>chosen.add(r.index));updateSelection();};
+all.onclick=()=>{if(!info?.writable||saving)return;chosen=new Set(info.rows.map(r=>r.index));updateSelection();};
+invert.onclick=()=>{if(!info?.writable||saving)return;chosen=new Set(info.rows.filter(r=>!chosen.has(r.index)).map(r=>r.index));anchor=null;updateSelection();};
+$('#select-page').onclick=()=>{if(!info?.writable||saving)return;pageRows.forEach(r=>chosen.add(r.index));updateSelection();};
 $('#clear-selection').onclick=()=>{if(!info?.writable||saving)return;chosen.clear();anchor=null;updateSelection();};
 download.onclick=async()=>{try{const response=await request(route('screening-script')),url=URL.createObjectURL(await response.blob()),link=document.createElement('a');link.href=url;link.download='copy_selected.sh';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}catch(e){status(e.message);}};
 $('#save-selection').onclick=async()=>{
