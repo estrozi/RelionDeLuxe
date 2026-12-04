@@ -37,7 +37,7 @@ for(const demo of [true,false])test('STA HTTP startup, assets and '+(demo?'demo 
   for(const file of ['app.js','template-resources.js','job-ports.js'])assert.match((await fetch(origin+'/'+file)).headers.get('content-type'),/javascript/);
   if(!demo){
    await post('project-defaults',{values:{globalNcpus:'4',globalNgpus:'1',gpu_ids:'',do_queue:'No',fn_ctffind_exe:'',fn_motioncor2_exe:'',fn_resmap:''}});
-   const req={type:50,values:{movie_files:'Movies/*.mrc',mdoc_files:'MDOC/*.mdoc'}};
+   const req={type:50,values:{movie_files:'Movies/*.mrc',mdoc_files:'MDOC/*.mdoc',dose_rate:'2.0'}};
    const warning=await post('schedule',req);assert(warning.verificationWarning);assert(warning.verification.report.some(r=>r.severity==='warning'));
    const scheduled=await post('schedule',{...req,verificationApproval:warning.approval});assert.equal(scheduled.name,'Import/job001/');
    const motionRequest={type:1,values:{input_star_mics:'Import/job001/tilt_series.star',do_own_motioncor:'Yes',do_queue:'No'}};let motion=await post('schedule',motionRequest);if(motion.verificationWarning){assert(motion.approval);assert.equal((await get('/api/state')).jobs.length,1);motion=await post('schedule',{...motionRequest,verificationApproval:motion.approval});}assert.equal(motion.name,'MotionCorr/job002/',JSON.stringify(motion));

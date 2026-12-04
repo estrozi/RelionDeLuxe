@@ -23,7 +23,7 @@ jobs:
           node-version: ${{ matrix.node }}
       - run: npm test
   ubuntu-native-tests:
-    if: github.event_name == 'workflow_dispatch' && inputs.run_native
+    if: (github.event_name == 'workflow_dispatch' && inputs.run_native) || (github.event_name == 'pull_request' && github.head_ref == 'codex/release-0160')
     runs-on: ubuntu-24.04
     container: ubuntu:24.04
     strategy:

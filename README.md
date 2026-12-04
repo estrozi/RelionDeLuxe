@@ -4,7 +4,7 @@ A browser-based interface for RELION single-particle analysis (SPA) and subtomog
 
 RelionDeLuxe uses RELION's native pipeline and command builders through a small compiled adapter. Installed scientific programs perform the calculations. This is an independent project, not an official RELION release.
 
-Download the [0.15.320 prerelease](https://github.com/estrozi/RelionDeLuxe/releases/tag/v0.15.320). See the [validation report](docs/repository-validation.md) for current source results and the published archive’s historical limitations.
+Download the [0.16.0 release](https://github.com/estrozi/RelionDeLuxe/releases/tag/v0.16.0). See the [validation report](docs/repository-validation.md) for tested integrations and remaining limitations.
 
 ## Quick start
 
