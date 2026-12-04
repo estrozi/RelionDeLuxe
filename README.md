@@ -64,6 +64,7 @@ See [the feature and usage guide](docs/usage.md) for details and limitations.
 - [Installation and requirements](docs/installation.md)
 - [Configuration and environment variables](docs/configuration.md)
 - [Usage and features](docs/usage.md)
+- [Tomography and STA](TOMOGRAPHY.md)
 - [Cluster execution](docs/cluster.md)
 - [Next-job definitions](next-job/README.md)
 - [Tomogram picking](docs/tomogram-picking.md)

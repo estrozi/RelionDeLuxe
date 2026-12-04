@@ -892,8 +892,9 @@ $('#job-action').onchange=async e=>{const action=e.target.value;e.target.value='
  if(action==='note'){try{const r=await api('log?job='+encodeURIComponent(job)+'&kind=note');const area=el('textarea');area.value=r.text;area.setAttribute('aria-label','Job note');if(r.truncated){notify('Note is too large for this editor; edit note.txt on the workstation.',true);return;}modal('Edit note · '+job,area,[{label:'Save note',primary:true,run:async()=>{await api('note',{job,text:area.value});$('#dialog').close();loadLog();}}]);}catch(e){notify(e.message,true);}return;}
  if(config.readonly){notify('Server is read-only',true);return;}
  if(action==='alias'){const input=el('input');input.value=current()?.alias==='None'?'':current()?.alias.split('/').filter(Boolean).at(-1);input.setAttribute('aria-label','Alias');modal('Set job alias',input,[{label:'Save alias',primary:true,run:async()=>{await api('action',{action,job,alias:input.value});$('#dialog').close();await update();}}]);return;}
- const descriptions={abort:'Request RELION to abort this job. This is cooperative; it does not kill a queue allocation.', 'mark-success':'Force the job status to finished. This does not verify scientific results.', 'mark-failed':'Force the job status to failed. This does not terminate its processes.', 'gentle-clean':'Remove intermediate files using RELION’s gentle cleanup.', 'harsh-clean':'Permanently remove intermediate files using RELION’s harsh cleanup. Some continuation paths may no longer be possible.'};
- modal('Confirm job action',job+'\n\n'+descriptions[action],[{label:'Cancel',run:()=>$('#dialog').close()},{label:'Confirm',primary:true,run:async()=>{await api('action',{action,job});$('#dialog').close();await update();renderInspector();}}]);};
+ const descriptions={abort:['Request RELION to ','ABORT',' this job. This is cooperative; it does not kill a queue allocation.'], 'mark-success':['Force the job status to ','FINISHED','.'], 'mark-failed':['Force the job status to ','FAILED','. This does not terminate its processes.'], 'gentle-clean':['Remove intermediate files using RELION’s ','GENTLE CLEANUP','.'], 'harsh-clean':['Permanently remove intermediate files using RELION’s ','HARSH CLEANUP','. Some continuation paths may no longer be possible.']};
+ const [before,word,after]=descriptions[action],content=el('div');content.append(el('p',job));const message=el('p');message.append(document.createTextNode(before),el('strong',word),document.createTextNode(after));content.append(message);
+ modal('Confirm job action',content,[{label:'Cancel',run:()=>$('#dialog').close()},{label:'Confirm',primary:true,run:async()=>{await api('action',{action,job});$('#dialog').close();await update();renderInspector();}}]);};
 async function startScheduler(payload){
  const r=await api('scheduler',payload);
  if(r.verificationWarning){showVerification(r,()=>startScheduler({...payload,verificationApproval:r.approval}));return;}
@@ -941,7 +942,7 @@ start();
 
 async function confirmTrash(kind,request){
  const plan=await api(kind==='delete'?'delete-plan':'restore-plan',request);
- const content=el('div');content.append(el('p',kind==='delete'?'Move the following jobs and their directories to RELION Trash:':'Restore the following jobs, their directories and pipeline connections:'));
+ const content=el('div');const intent=el('p');intent.append(el('strong',kind==='delete'?'MOVE':'RESTORE'),document.createTextNode(kind==='delete'?' the following jobs and their directories to RELION Trash:':' the following jobs, their directories and pipeline connections:'));content.append(intent);
  const list=el('ul');for(const j of plan.jobs)list.append(el('li',j.name+' — '+j.status+(j.alias!=='None'?' · '+j.alias:'')));content.append(list);
  for(const reason of plan.blocked)content.append(el('p',reason,'dialog-error'));
  const actions=[{label:'Cancel',run:()=>$('#dialog').close()}];
