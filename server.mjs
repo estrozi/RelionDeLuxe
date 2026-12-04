@@ -132,13 +132,17 @@ const projectDefaults=new ProjectDefaults(project,demo,{sbgrid:usingSBGrid,resou
 let port=Number(get('--port','4310'));
 if(!Number.isInteger(port)||port<1||port>65535)throw new Error('Invalid port');
 const readRoots=[];let screeningReadRoot='';
+const cliReadRoots=[];
 for(let i=0;i<args.length;i++){
  const arg=args[i];if(arg!=='--read-root'&&!arg.startsWith('--read-root='))continue;
  const root=arg==='--read-root'?args[++i]:arg.slice('--read-root='.length);
  if(!root||root.startsWith('--'))throw Error('--read-root requires a directory path.');
  if(!screeningReadRoot)screeningReadRoot=path.resolve(root);
- readRoots.push(await fs.realpath(root));
+ cliReadRoots.push(await fs.realpath(root));
 }
+readRoots.push(...cliReadRoots);
+const savedReadRoot=(await projectDefaults.read()).read_root;
+if(savedReadRoot){try{readRoots.push(await fs.realpath(savedReadRoot));}catch(e){console.warn('Saved read root is unavailable: '+savedReadRoot+' ('+e.message+'). Update it in Workstation or Cluster defaults.');}}
 const layout=tomo?JSON.parse(await fs.readFile(path.join(ROOT,'public/layout-tomo.json'),'utf8')):[screeningLayout,...addHelicalLayout(JSON.parse(await fs.readFile(path.join(ROOT,'public/layout.json'),'utf8')))];
 if(tomo)layout.splice(layout.findIndex(l=>l.name==='Motion correction')+1,0,fidderLayout);
 layout.splice(layout.findIndex(l=>l.name==='Mask creation')+1,0,maskRescaleLayout);
@@ -312,7 +316,7 @@ async function post(url,b){
   for(const key of ['RELIONDELUXE_MPIRUN','RELIONDELUXE_TOPAZ'])if(process.env[key])native.env[key]=process.env[key];
   return {cluster,submissionScripts,values:await projectDefaults.read(),revision:await projectDefaults.revision()};
  }
- if(url.pathname==='/api/project-defaults'){if(!cluster)b.values={...b.values,do_queue:'No'};for(const l of layout){const schema=catalog.find(s=>s.id===l.id);if(schema)workstationDefaults(l,schema,{...Object.fromEntries(schema.options.map(f=>[f.key,f.default])),...l.overrides},b.values);}const values=await projectDefaults.write(b.values);if(needsImodDir)native.env.IMOD_DIR=values.imod_dir??(await projectDefaults.read()).imod_dir;return {values,revision:await projectDefaults.revision()};}
+ if(url.pathname==='/api/project-defaults'){if(!cluster)b.values={...b.values,do_queue:'No'};for(const l of layout){const schema=catalog.find(s=>s.id===l.id);if(schema)workstationDefaults(l,schema,{...Object.fromEntries(schema.options.map(f=>[f.key,f.default])),...l.overrides},b.values);}const values=await projectDefaults.write(b.values);readRoots.splice(0,readRoots.length,...cliReadRoots,...(values.read_root?[await fs.realpath(values.read_root)]:[]));if(needsImodDir)native.env.IMOD_DIR=values.imod_dir??(await projectDefaults.read()).imod_dir;return {values,revision:await projectDefaults.revision()};}
  if(url.pathname==='/api/init'){if(await hasProject())throw new Error('Project already exists');const result=await adapter.call(['init']);if(!demo)await nextJobRoot(ROOT,project,{seed:true});return result;}
  if(url.pathname==='/api/refresh')return decorateState(await adapter.call(['refresh']));
  if(['/api/run','/api/schedule','/api/continue','/api/preview'].includes(url.pathname)){
