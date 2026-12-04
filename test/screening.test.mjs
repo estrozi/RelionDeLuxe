@@ -333,3 +333,18 @@ test('deselection removes an untracked manual copy matching the collection, not 
   assert.equal(await fs.readFile(manual,'utf8'),'wrong size');
  }finally{await fs.rm(f.root,{recursive:true,force:true});}
 });
+
+import {screeningContinuationContext} from '../lib/screening-continuation.mjs';
+test('continuation restores the last saved selection after an unsaved rescan',async()=>{
+ const root=await fs.mkdtemp(path.join(os.tmpdir(),'screening-resume-'));
+ try{
+  const job=path.join(root,'External/job001/'),history=path.join(job,'screening-history/old/');await fs.mkdir(history,{recursive:true});
+  await fs.writeFile(path.join(history,'screening.json'),JSON.stringify({revision:'saved',rows:[{source:'/data/a.mrc'},{source:'/data/b.mrc'}]}));
+  await fs.writeFile(path.join(history,'selected.json'),JSON.stringify({revision:'saved',indices:[0,1]}));
+  await fs.writeFile(path.join(history,'screening-copy.json'),JSON.stringify({folder:'Movies'}));
+  await fs.writeFile(path.join(job,'screening.json'),JSON.stringify({revision:'unsaved',rows:[{source:'/data/c.mrc'}]}));
+  const context=await screeningContinuationContext(job);
+  assert.deepEqual(context.selectedSources,['/data/a.mrc','/data/b.mrc']);assert.equal(context.previousFolder,'Movies');
+  assert.equal(context.previousRows.length,2);
+ }finally{await fs.rm(root,{recursive:true,force:true});}
+});
