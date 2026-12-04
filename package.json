@@ -1,6 +1,6 @@
 {
   "name": "reliondeluxe",
-  "version": "0.15.320",
+  "version": "0.16.0",
   "private": true,
   "description": "Browser-based SPA/STA interface for RELION 5.0 and 5.1",
   "type": "module",
