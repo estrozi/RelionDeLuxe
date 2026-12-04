@@ -3,6 +3,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import {randomUUID} from 'node:crypto';
 import {prepareScreening,copyScreenedFiles} from '../lib/screening.mjs';
+import {screeningContinuationContext} from '../lib/screening-continuation.mjs';
 const args=process.argv.slice(2),get=k=>args[args.indexOf(k)+1],job=get('--o'),project=process.cwd();
 if(!/^External\/job\d+\/$/.test(job||''))throw Error('Invalid screening output directory');
 let aborted=false;
@@ -14,8 +15,7 @@ try{
  const {values,roots,continuation}=JSON.parse(Buffer.from(get('--screening_config'),'base64url').toString());
  let context={continuation};
  if(continuation){
-  const previous=await fs.readFile(job+'screening.json','utf8').then(JSON.parse,()=>null),selected=await fs.readFile(job+'selected.json','utf8').then(JSON.parse,()=>null),copied=await fs.readFile(job+'screening-copy.json','utf8').then(JSON.parse,()=>null);
-  context={continuation:true,previousFolder:copied?.folder,previousRows:previous?.rows||[],selectedSources:(selected?.indices||[]).map(i=>previous?.rows[i]?.source).filter(Boolean)};
+  context=await screeningContinuationContext(job);
   const history=job+'screening-history/'+randomUUID()+'/';await fs.mkdir(history,{recursive:true});
   for(const name of ['screening.json','selected.json','screening-copy.json','screening-gains.json','SCREENING_SAVED','RELION_OUTPUT_NODES.star']){
    await fs.rename(job+name,history+name).catch(e=>{if(e.code!=='ENOENT')throw e;});
