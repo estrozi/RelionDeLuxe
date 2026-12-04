@@ -5,8 +5,37 @@ export function suggestedDotRadius(projection){
  return Math.min(24,Math.max(1,Math.round(Math.sqrt(projection.columns*projection.rows/Math.max(1,occupied))/2*2)/2));
 }
 
+// Occupied azimuth cells live on a circle. Remove the largest empty arc so a
+// cluster spanning -π/+π is displayed together rather than across the plot.
+export function angularPlotBounds({columns,rows,counts},radius=0){
+ const occupiedColumns=[],occupiedRows=new Set();
+ for(let i=0;i<counts.length;i++)if(counts[i]){occupiedColumns.push(i%columns);occupiedRows.add(Math.floor(i/columns));}
+ if(!occupiedColumns.length)return {start:0,span:columns,top:0,height:rows};
+ const cols=[...new Set(occupiedColumns)].sort((a,b)=>a-b),vertical=[...occupiedRows].sort((a,b)=>a-b);
+ let gap=-1,start=0;
+ for(let i=0;i<cols.length;i++){
+  const next=cols[(i+1)%cols.length]+(i===cols.length-1?columns:0),empty=next-cols[i]-1;
+  if(empty>gap){gap=empty;start=next%columns;}
+ }
+ const padding=Math.ceil(Math.max(0,Number(radius)||0))+1,span=Math.min(columns,columns-gap+2*padding);
+ const top=Math.max(0,vertical[0]-padding),bottom=Math.min(rows,vertical.at(-1)+padding+1);
+ return {start:span===columns?0:(start-padding+columns)%columns,span,top,height:bottom-top};
+}
+
+function piLabel(angle){
+ const multiple=angle/Math.PI,quarter=Math.round(multiple*4),value=Math.abs(multiple-quarter/4)<.005?quarter/4:Number(multiple.toFixed(2));
+ if(value===0)return '0';
+ const sign=value<0?'−':'',magnitude=Math.abs(value);
+ if(magnitude===1)return sign+'π';
+ if(magnitude===.25)return sign+'π/4';
+ if(magnitude===.5)return sign+'π/2';
+ if(magnitude===.75)return sign+'3π/4';
+ return sign+magnitude+'π';
+}
+
 export function drawAngularInset(canvas,projection,radius){
  const {columns,rows,pixels,counts}=projection;
+ const bounds=angularPlotBounds(projection,radius);
  const source=document.createElement('canvas');source.width=columns;source.height=rows;
  const dots=source.getContext('2d');
  for(let i=0;i<counts.length;i++)if(counts[i]){
@@ -21,12 +50,18 @@ export function drawAngularInset(canvas,projection,radius){
  const ctx=canvas.getContext('2d'),left=64,top=16,width=752,height=430;
  ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);
  ctx.fillStyle='#e8edf0';ctx.fillRect(left,top,width,height);
- ctx.imageSmoothingEnabled=true;ctx.drawImage(source,left,top,width,height);
+ ctx.imageSmoothingEnabled=true;
+ for(let offset=0;offset<bounds.span;){
+  const sourceCol=(bounds.start+offset)%columns,chunk=Math.min(bounds.span-offset,columns-sourceCol);
+  ctx.drawImage(source,sourceCol,bounds.top,chunk,bounds.height,left+offset/bounds.span*width,top,chunk/bounds.span*width,height);
+  offset+=chunk;
+ }
  ctx.strokeStyle='#27333d';ctx.lineWidth=2;ctx.strokeRect(left,top,width,height);
  ctx.fillStyle='#27333d';ctx.font='20px system-ui, sans-serif';ctx.textAlign='center';
- const ticks=['−π','−3π/4','−π/2','−π/4','0','π/4','π/2','3π/4','π'];
- ticks.forEach((label,i)=>{const x=left+i*width/8;ctx.beginPath();ctx.moveTo(x,top+height);ctx.lineTo(x,top+height+8);ctx.stroke();ctx.fillText(label,x,top+height+30);});
- ctx.textAlign='right';['π/2','π/4','0','−π/4','−π/2'].forEach((label,i)=>{const y=top+i*height/4;ctx.beginPath();ctx.moveTo(left-8,y);ctx.lineTo(left,y);ctx.stroke();ctx.fillText(label,left-13,y+7);});
+ const steps=bounds.span===columns?8:4;
+ for(let i=0;i<=steps;i++){const x=left+i*width/steps,angle=-Math.PI+2*Math.PI*(bounds.start+bounds.span*i/steps)/columns;ctx.beginPath();ctx.moveTo(x,top+height);ctx.lineTo(x,top+height+8);ctx.stroke();ctx.fillText(piLabel(angle),x,top+height+30);}
+ ctx.textAlign='right';for(let i=0;i<=4;i++){const y=top+i*height/4,angle=Math.PI/2-Math.PI*(bounds.top+bounds.height*i/4)/rows;ctx.beginPath();ctx.moveTo(left-8,y);ctx.lineTo(left,y);ctx.stroke();ctx.fillText(piLabel(angle),left-13,y+7);}
+ canvas.setAttribute('aria-label',`Angular distribution, azimuth ${piLabel(-Math.PI+2*Math.PI*bounds.start/columns)} to ${piLabel(-Math.PI+2*Math.PI*(bounds.start+bounds.span)/columns)}, elevation ${piLabel(Math.PI/2-Math.PI*bounds.top/rows)} to ${piLabel(Math.PI/2-Math.PI*(bounds.top+bounds.height)/rows)}`);
 }
 
 export function setupAngularInset(panel,canvas,cylinders){

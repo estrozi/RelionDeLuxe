@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';import {parseBild,angularDistributionFiles,addAngularDistribution,angularProjection} from '../public/bild.js';
-import {suggestedDotRadius} from '../public/angular-inset.js';
+import {suggestedDotRadius,angularPlotBounds} from '../public/angular-inset.js';
 test('RELION BILD cylinders preserve coordinates, radii and per-cylinder RGB',()=>{const c=parseBild('.color 1 0 0\n.cylinder 1 2 3 4 5 6 0.2\n.color 0 0 1\n.cylinder 7 8 9 10 11 12 2\n');assert.deepEqual(c[0],{start:[1,2,3],end:[4,5,6],radius:0.2,color:[1,0,0]});assert.deepEqual(c[1].color,[0,0,1]);assert.throws(()=>parseBild('.cylinder 0 0 0 NaN 1 1 2'));assert.throws(()=>parseBild('.color 4 0 0'));assert.deepEqual(angularDistributionFiles('Refine3D/job019/run_it012_half1_class001.mrc'),['Refine3D/job019/run_it012_half1_class001_angdist.bild','Refine3D/job019/run_it012_class001_angdist.bild']);assert.deepEqual(angularDistributionFiles('Class3D/job020/run_class002.mrc'),['Class3D/job020/run_class002_angdist.bild']);assert.deepEqual(angularDistributionFiles('mask.mrc'),[]);});
 
 test('large distributions are split into bounded draws without dropping cylinders',()=>{const batches=[],components=[];class Shape{constructor(){this.count=0;}addCylinder(){this.count++;}}const stage={addComponentFromObject(shape){batches.push(shape.count);const c={addRepresentation(){},setVisibility(v){this.visible=v;}};components.push(c);return c;}};const c={start:[0,0,0],end:[1,1,1],color:[1,0,0],radius:1};const object=addAngularDistribution(stage,{Shape},Array(2501).fill(c));assert.deepEqual(batches,[1000,1000,501]);object.setVisibility(false);assert(components.every(c=>c.visible===false));object.setVisibility(true);assert(components.every(c=>c.visible===true));});
@@ -25,4 +25,16 @@ test('X, Y, Z pole views use cyclic right-handed axes while Z remains the defaul
  assert.equal(cell('X'),0*8+4); // +X is the north pole.
  assert.equal(cell('Y'),2*8+6); // +X is 90° azimuth around Y.
  assert.throws(()=>angularProjection([cylinder],8,4,'Q'),/Unknown projection pole/);
+});
+test('2D plot fits sampled symmetry wedges with room for dots',()=>{
+ const columns=360,rows=180,counts=new Uint32Array(columns*rows);
+ for(let row=65;row<=85;row+=5)for(let col=90;col<=120;col+=5)counts[row*columns+col]=1;
+ assert.deepEqual(angularPlotBounds({columns,rows,counts},2),{start:87,span:37,top:62,height:27});
+ assert.deepEqual(angularPlotBounds({columns,rows,counts:new Uint32Array(columns*rows)},2),{start:0,span:360,top:0,height:180});
+ counts.fill(1);assert.deepEqual(angularPlotBounds({columns,rows,counts},2),{start:0,span:360,top:0,height:180});
+});
+test('2D plot keeps samples near opposite azimuth edges together',()=>{
+ const columns=360,rows=180,counts=new Uint32Array(columns*rows);
+ for(const col of [355,0,5])counts[90*columns+col]=1;
+ assert.deepEqual(angularPlotBounds({columns,rows,counts},2),{start:352,span:17,top:87,height:7});
 });
