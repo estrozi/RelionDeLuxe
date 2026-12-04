@@ -649,6 +649,9 @@ html.embedded-workspace body{
 .sidebar .section-label .show-all-job-types{margin-left:auto;display:flex;align-items:center;gap:4px;text-transform:none;letter-spacing:normal;font-size:11px;white-space:nowrap}
 
 .sidebar .section-label .show-all-job-types{margin-right:9px}
+.sidebar>.section-label>span{align-self:center}
+.sidebar .section-label #show-all-job-types{margin:0}
+.sidebar-footer #schema-info{font-size:10px}
 
 .field input.missing-import-angpix{background:#fff3a3;color:#352c00;border-color:#b58b00}.field input.missing-import-angpix::placeholder{color:#6b5900;opacity:1}
 
